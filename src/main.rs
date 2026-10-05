@@ -1,11 +1,14 @@
 #[allow(unused_imports)]
 use std::io::{self, Write};
-fn main() -> io::Result<()> {
+fn main() {
     loop {
         let mut command = String::new();
         print!("$ ");
         io::stdout().flush().unwrap();
-        io::stdin().read_line(&mut command)?;
-        println!("{}: command not found",command.trim());
+        io::stdin().read_line(&mut command).unwrap();
+        match command.trim().to_lowercase().as_str() {
+            "exit" => break,
+            _ => println!("{}: command not found",command.trim()) 
+        }
     }
 }
