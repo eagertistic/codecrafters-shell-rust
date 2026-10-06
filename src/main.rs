@@ -29,7 +29,7 @@ fn main() -> ExitCode{
         match parsed_command {
             UserCommand::Exit => return ExitCode::from(42),
             UserCommand::Echo(argument) => println!("{}",&argument[5..]),
-            UserCommand::Unknown(command) => println!("{}: command is not valid!", command)
+            UserCommand::Unknown(command) => println!("{}: command not found", command)
         }
     }
 }
