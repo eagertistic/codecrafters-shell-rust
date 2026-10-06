@@ -27,7 +27,7 @@ fn main() -> ExitCode{
         let command = get_command();
         let parsed_command = parse_command(command);
         match parsed_command {
-            UserCommand::Exit => return ExitCode::from(42),
+            UserCommand::Exit => return ExitCode::from(0),
             UserCommand::Echo(argument) => println!("{}",&argument[5..]),
             UserCommand::Unknown(command) => println!("{}: command not found", command)
         }
