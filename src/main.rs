@@ -2,34 +2,57 @@
 use std::io::{self, Write};
 use std::process::ExitCode;
 enum UserCommand {
+    Builtin(BuiltinCommand),
+    Unknown(String),
+}
+
+enum BuiltinCommand {
     Exit,
     Echo(String),
-    Unknown(String)
+    Type(String),
 }
+
 fn get_command() -> String {
     let mut command = String::new();
     io::stdin().read_line(&mut command).unwrap();
     command.trim().to_string()
 }
-fn parse_command(command:String) -> UserCommand {
-    if command.as_str() == "exit" {
-        UserCommand::Exit
-    } else if command.starts_with("echo") {
-        UserCommand::Echo(command)
-    } else {
-        UserCommand::Unknown(command)
+fn parse_command(command: String) -> UserCommand {
+    let mut input = command.split_whitespace();
+
+    match input.next() {
+        Some("exit") => UserCommand::Builtin(BuiltinCommand::Exit),
+        Some("echo") => {
+            let message = input.collect::<Vec<_>>().join(" ");
+            UserCommand::Builtin(BuiltinCommand::Echo(message))
+        },
+        Some("type") => {
+            let argument = input.collect::<Vec<_>>().join(" ");
+            UserCommand::Builtin(BuiltinCommand::Type(argument))
+        }
+        _ => UserCommand::Unknown(command),
     }
 }
-fn main() -> ExitCode{
+fn main() -> ExitCode {
     loop {
         print!("$ ");
         io::stdout().flush().unwrap();
         let command = get_command();
         let parsed_command = parse_command(command);
         match parsed_command {
-            UserCommand::Exit => return ExitCode::from(0),
-            UserCommand::Echo(argument) => println!("{}",&argument[5..]),
-            UserCommand::Unknown(command) => println!("{}: command not found", command)
+            UserCommand::Builtin(BuiltinCommand::Exit) => return ExitCode::from(0),
+            UserCommand::Builtin(BuiltinCommand::Echo(command)) => {
+                println!("{}", command)
+            },
+            UserCommand::Builtin(BuiltinCommand::Type(argument)) => {
+                let builtins = ["exit", "echo","type"];
+                if builtins.iter().any(|builtin| *builtin == argument) {
+                    println!("{} is a shell builtin", argument)
+                } else {
+                    println!("{}: not found", argument)
+                }
+            },
+            UserCommand::Unknown(command) => println!("{}: command not found", command),
         }
     }
 }
