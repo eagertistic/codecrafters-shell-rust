@@ -1,6 +1,10 @@
+use std::env;
 #[allow(unused_imports)]
 use std::io::{self, Write};
+use std::os::unix::fs::PermissionsExt;
+use std::path::Path;
 use std::process::ExitCode;
+
 enum UserCommand {
     Builtin(BuiltinCommand),
     Unknown(String),
@@ -25,13 +29,34 @@ fn parse_command(command: String) -> UserCommand {
         Some("echo") => {
             let message = input.collect::<Vec<_>>().join(" ");
             UserCommand::Builtin(BuiltinCommand::Echo(message))
-        },
+        }
         Some("type") => {
             let argument = input.collect::<Vec<_>>().join(" ");
             UserCommand::Builtin(BuiltinCommand::Type(argument))
         }
         _ => UserCommand::Unknown(command),
     }
+}
+fn find_executives(argument: String) {
+    let executable = argument.split_whitespace().next().unwrap();
+    match env::var_os("PATH") {
+        Some(paths) => {
+            for path in env::split_paths(&paths) {
+                let directory = path.join(executable);
+                if directory.is_file() && check_permission(&directory) {
+                    println!("{} is {}", executable, directory.display());
+                    return;
+                }
+            }
+            println!("{}: not found", executable)
+        }
+        None => println!("PATH is not defined in the environment."),
+    }
+}
+// This function checks if the file has execute permissions.
+fn check_permission(dir: &Path ) -> bool {
+    let metadata = dir.metadata().expect("metadata call failed");
+    metadata.permissions().mode() & 0o111 != 0
 }
 fn main() -> ExitCode {
     loop {
@@ -43,15 +68,15 @@ fn main() -> ExitCode {
             UserCommand::Builtin(BuiltinCommand::Exit) => return ExitCode::from(0),
             UserCommand::Builtin(BuiltinCommand::Echo(command)) => {
                 println!("{}", command)
-            },
+            }
             UserCommand::Builtin(BuiltinCommand::Type(argument)) => {
-                let builtins = ["exit", "echo","type"];
+                let builtins = ["exit", "echo", "type"];
                 if builtins.iter().any(|builtin| *builtin == argument) {
                     println!("{} is a shell builtin", argument)
                 } else {
-                    println!("{}: not found", argument)
+                    find_executives(argument);
                 }
-            },
+            }
             UserCommand::Unknown(command) => println!("{}: command not found", command),
         }
     }
