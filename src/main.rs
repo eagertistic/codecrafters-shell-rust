@@ -3,7 +3,7 @@ use std::env;
 use std::io::{self, Write};
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
-use std::process::ExitCode;
+use std::process::{Command, ExitCode};
 
 enum UserCommand {
     Builtin(BuiltinCommand),
@@ -37,7 +37,7 @@ fn parse_command(command: String) -> UserCommand {
         _ => UserCommand::Unknown(command),
     }
 }
-fn find_executives(argument: String) {
+fn find_executable(argument: String) {
     let executable = argument.split_whitespace().next().unwrap();
     match env::var_os("PATH") {
         Some(paths) => {
@@ -54,9 +54,31 @@ fn find_executives(argument: String) {
     }
 }
 // This function checks if the file has execute permissions.
-fn check_permission(dir: &Path ) -> bool {
+fn check_permission(dir: &Path) -> bool {
     let metadata = dir.metadata().expect("metadata call failed");
     metadata.permissions().mode() & 0o111 != 0
+}
+
+// This function executes the file
+fn execute(argument: String) {
+    let executable = argument.split_whitespace().next().unwrap();
+    match env::var_os("PATH") {
+        Some(paths) => {
+            for path in env::split_paths(&paths) {
+                let directory = path.join(executable);
+                if directory.is_file() && check_permission(&directory) {
+                    let output = Command::new(executable)
+                        .args(argument.split_whitespace().skip(1))
+                        .output()
+                        .expect("The command should start");
+                    io::stdout().write_all(&output.stdout).unwrap();
+                    return;
+                }
+            }
+            println!("{}: command not found", executable)
+        }
+        None => println!("PATH is not defined in the environment."),
+    }
 }
 fn main() -> ExitCode {
     loop {
@@ -74,10 +96,12 @@ fn main() -> ExitCode {
                 if builtins.iter().any(|builtin| *builtin == argument) {
                     println!("{} is a shell builtin", argument)
                 } else {
-                    find_executives(argument);
+                    find_executable(argument);
                 }
             }
-            UserCommand::Unknown(command) => println!("{}: command not found", command),
+            UserCommand::Unknown(command) => {
+                execute(command);
+            }
         }
     }
 }
