@@ -14,6 +14,7 @@ enum BuiltinCommand {
     Exit,
     Echo(String),
     Type(String),
+    Print,
 }
 
 fn get_command() -> String {
@@ -34,6 +35,7 @@ fn parse_command(command: String) -> UserCommand {
             let argument = input.collect::<Vec<_>>().join(" ");
             UserCommand::Builtin(BuiltinCommand::Type(argument))
         }
+        Some("pwd") => UserCommand::Builtin(BuiltinCommand::Print),
         _ => UserCommand::Unknown(command),
     }
 }
@@ -97,6 +99,13 @@ fn main() -> ExitCode {
                     println!("{} is a shell builtin", argument)
                 } else {
                     find_executable(argument);
+                }
+            }
+            UserCommand::Builtin(BuiltinCommand::Print) => {
+                if let Ok(path) = env::current_dir() {
+                    println!("{}", path.display());
+                } else {
+                    println!("The current directory failed")
                 }
             }
             UserCommand::Unknown(command) => {
