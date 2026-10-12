@@ -94,7 +94,7 @@ fn main() -> ExitCode {
                 println!("{}", command)
             }
             UserCommand::Builtin(BuiltinCommand::Type(argument)) => {
-                let builtins = ["exit", "echo", "type"];
+                let builtins = ["exit", "echo", "type","pwd"];
                 if builtins.iter().any(|builtin| *builtin == argument) {
                     println!("{} is a shell builtin", argument)
                 } else {
