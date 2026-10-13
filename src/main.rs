@@ -2,7 +2,7 @@ use std::env;
 #[allow(unused_imports)]
 use std::io::{self, Write};
 use std::os::unix::fs::PermissionsExt;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
 enum UserCommand {
@@ -15,8 +15,11 @@ enum BuiltinCommand {
     Echo(String),
     Type(String),
     Print,
+    Move(Box<PathBuf>),
 }
 
+use BuiltinCommand::{Echo, Exit, Move, Print, Type};
+use UserCommand::{Builtin, Unknown};
 fn get_command() -> String {
     let mut command = String::new();
     io::stdin().read_line(&mut command).unwrap();
@@ -26,17 +29,21 @@ fn parse_command(command: String) -> UserCommand {
     let mut input = command.split_whitespace();
 
     match input.next() {
-        Some("exit") => UserCommand::Builtin(BuiltinCommand::Exit),
+        Some("exit") => Builtin(Exit),
         Some("echo") => {
             let message = input.collect::<Vec<_>>().join(" ");
-            UserCommand::Builtin(BuiltinCommand::Echo(message))
+            UserCommand::Builtin(Echo(message))
         }
         Some("type") => {
             let argument = input.collect::<Vec<_>>().join(" ");
-            UserCommand::Builtin(BuiltinCommand::Type(argument))
+            UserCommand::Builtin(Type(argument))
         }
-        Some("pwd") => UserCommand::Builtin(BuiltinCommand::Print),
-        _ => UserCommand::Unknown(command),
+        Some("pwd") => Builtin(Print),
+        Some("cd") => {
+            let path = PathBuf::from(input.next().unwrap());
+            Builtin(Move(Box::new(path)))
+        }
+        _ => Unknown(command),
     }
 }
 fn find_executable(argument: String) {
@@ -82,6 +89,13 @@ fn execute(argument: String) {
         None => println!("PATH is not defined in the environment."),
     }
 }
+
+fn move_dir(path: PathBuf) {
+    match env::set_current_dir(&path) {
+        Ok(_) => {}
+        Err(_) => println!("cd: {}: No such file or directory", path.display()),
+    }
+}
 fn main() -> ExitCode {
     loop {
         print!("$ ");
@@ -89,26 +103,28 @@ fn main() -> ExitCode {
         let command = get_command();
         let parsed_command = parse_command(command);
         match parsed_command {
-            UserCommand::Builtin(BuiltinCommand::Exit) => return ExitCode::from(0),
-            UserCommand::Builtin(BuiltinCommand::Echo(command)) => {
+            Builtin(Exit) => return ExitCode::from(0),
+            Builtin(Echo(command)) => {
                 println!("{}", command)
             }
-            UserCommand::Builtin(BuiltinCommand::Type(argument)) => {
-                let builtins = ["exit", "echo", "type","pwd"];
+            Builtin(Type(argument)) => {
+                let builtins = ["exit", "echo", "type", "pwd"];
                 if builtins.iter().any(|builtin| *builtin == argument) {
                     println!("{} is a shell builtin", argument)
                 } else {
                     find_executable(argument);
                 }
             }
-            UserCommand::Builtin(BuiltinCommand::Print) => {
+            Builtin(Print) => {
                 if let Ok(path) = env::current_dir() {
                     println!("{}", path.display());
                 } else {
                     println!("The current directory failed")
                 }
             }
-            UserCommand::Unknown(command) => {
+            Builtin(Move(dir)) => move_dir(*dir),
+
+            Unknown(command) => {
                 execute(command);
             }
         }
