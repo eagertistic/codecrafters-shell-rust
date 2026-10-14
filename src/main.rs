@@ -1,5 +1,4 @@
 use std::env;
-#[allow(unused_imports)]
 use std::io::{self, Write};
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
@@ -91,9 +90,15 @@ fn execute(argument: String) {
 }
 
 fn move_dir(path: PathBuf) {
-    match env::set_current_dir(&path) {
-        Ok(_) => {}
-        Err(_) => println!("cd: {}: No such file or directory", path.display()),
+    let home_path = env::var_os("HOME").unwrap();
+    let tilde = Path::new("~");
+    if path != tilde {
+        match env::set_current_dir(&path) {
+            Ok(_) => {}
+            Err(_) => println!("cd: {}: No such file or directory", path.display()),
+        }
+    } else {
+        env::set_current_dir(home_path).unwrap()
     }
 }
 fn main() -> ExitCode {
@@ -108,7 +113,7 @@ fn main() -> ExitCode {
                 println!("{}", command)
             }
             Builtin(Type(argument)) => {
-                let builtins = ["exit", "echo", "type", "pwd"];
+                let builtins = ["exit", "echo", "type", "pwd", "cd"];
                 if builtins.iter().any(|builtin| *builtin == argument) {
                     println!("{} is a shell builtin", argument)
                 } else {
