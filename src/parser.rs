@@ -14,6 +14,7 @@ pub enum BuiltinCommand {
 #[derive(PartialEq)]
 pub enum SpecialCharacter {
     SingleQuote,
+    DoubleQuote,
     Normal,
 }
 
@@ -35,8 +36,17 @@ pub fn parse_input(input: String) -> Result<Vec<String>, &'static str> {
                 current_state = SpecialCharacter::SingleQuote;
                 started = true;
             }
+            // This handles the opening double quote
+            (SpecialCharacter::Normal, '"') => {
+                current_state = SpecialCharacter::DoubleQuote;
+                started = true;
+            }
             // This handles the closing single quote
             (SpecialCharacter::SingleQuote, '\'') => {
+                current_state = SpecialCharacter::Normal;
+            }
+            // This handles the closing double quote
+            (SpecialCharacter::DoubleQuote, '"') => {
                 current_state = SpecialCharacter::Normal;
             }
             // This handles whitespace
@@ -52,9 +62,11 @@ pub fn parse_input(input: String) -> Result<Vec<String>, &'static str> {
             }
         }
     }
-    // Handles the error when user only enter a single opening quote without a closing quote
-    if current_state == SpecialCharacter::SingleQuote {
-        return Err("Unclosed single quote");
+    // Handles the error when user only enter an opening quote without a closing quote
+    if current_state == SpecialCharacter::SingleQuote
+        || current_state == SpecialCharacter::DoubleQuote
+    {
+        return Err("Unclosed quote mark");
     }
     // Final push at the end of the Iterator
     if started {
@@ -122,6 +134,30 @@ mod test {
             ["echo", "", "x"]
         );
     }
+    #[test]
+    fn double_quotes() {
+        assert_eq!(
+            parse_input(r#"echo "hello    world""#.to_string()).unwrap(),
+            ["echo", "hello    world"]
+        );
+        assert_eq!(
+            parse_input(r#"echo "hello""world""#.to_string()).unwrap(),
+            ["echo", "helloworld"]
+        );
+        assert_eq!(
+            parse_input(r#"echo "hello"world"#.to_string()).unwrap(),
+            ["echo", "helloworld"]
+        );
+        assert_eq!(
+            parse_input(r#"echo "hello" "world""#.to_string()).unwrap(),
+            ["echo", "hello", "world"]
+        );
+        assert_eq!(
+            parse_input(r#"echo "shell's test""#.to_string()).unwrap(),
+            ["echo", "shell's test"]
+        )
+    }
+
     #[test]
     fn unclosed_single_quote() {
         assert_eq!(
