@@ -7,13 +7,7 @@ use std::process::{Command, ExitCode};
 
 mod parser;
 
-use parser::{BuiltinCommand::*, UserCommand::*, parse_command, parse_input};
-
-fn get_user_input() -> String {
-    let mut command = String::new();
-    io::stdin().read_line(&mut command).unwrap();
-    command.trim().to_string()
-}
+use parser::{BuiltinCommand::*, UserCommand::*, *};
 
 // This function checks if the file has execute permissions.
 fn check_permission(dir: &Path) -> bool {
