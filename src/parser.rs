@@ -59,36 +59,22 @@ pub fn parse_input(input: String) -> Result<Vec<String>, &'static str> {
             // This handles the backslash
             (SpecialCharacter::Normal, '\\') => {
                 current_state = SpecialCharacter::BackSlash;
-                started = false; // The next element will get pushed into the chuck as (specialCharacter::backslash, _) is not defined 
             }
             // This handles the single quote after the backslash
-            (SpecialCharacter::BackSlash, '\'') => {
-                current_state = SpecialCharacter::SingleQuote;
-                chunk.push('\'');
-                started = true;
-            }
-            // This handles the closing single quote when there's backslash present
-            (SpecialCharacter::SingleQuote, '\\') => {
-                current_state = SpecialCharacter::BackSlash;
-            }
-            // This handles the double quote after the backslash
-            (SpecialCharacter::BackSlash, '"') => {
-                current_state = SpecialCharacter::DoubleQuote;
-                chunk.push('"');
-                started = true;
-            }
-            // This handles the closing double quote when there's backslash present
-            (SpecialCharacter::DoubleQuote, '\\') => {
-                current_state = SpecialCharacter::BackSlash;
-            }
-            (SpecialCharacter::BackSlash, ' ') => {
+            (SpecialCharacter::BackSlash, c) => {
                 current_state = SpecialCharacter::Normal;
-                if !started {
-                    chunk.push(' ');
-                    started = true; // This collapses the subsequent whitespaces 
-                } else {
-                    tokens.push(std::mem::take(&mut chunk));
-                }
+                chunk.push(c);
+                started = true;
+            }
+            // Backslash has no meaning inside single quotes
+            (SpecialCharacter::SingleQuote, '\\') => {
+                chunk.push('\\');
+                started = true;
+            }
+            // Backslash has no meaning inside double quotes
+            (SpecialCharacter::DoubleQuote, '\\') => {
+                chunk.push('\\');
+                started = true;
             }
             // This handles whitespace as delimiter
             (SpecialCharacter::Normal, ' ') => {
@@ -104,12 +90,11 @@ pub fn parse_input(input: String) -> Result<Vec<String>, &'static str> {
         }
     }
     // Handles the error when user only enter an opening quote without a closing quote
-    // if current_state == SpecialCharacter::SingleQuote
-    //     || current_state == SpecialCharacter::DoubleQuote
-    // {
-    //     let quote_mark = get_user_input();
-    //     println!("[quote> {}", quote_mark);
-    // }
+    if current_state == SpecialCharacter::SingleQuote
+        || current_state == SpecialCharacter::DoubleQuote
+    {
+        return Err("Unclosed quote mark");
+    }
     // Final push at the end of the Iterator
     if started {
         tokens.push(chunk);
@@ -195,13 +180,13 @@ mod test {
         )
     }
     // The user will be asked again for the missing quote marks
-    // #[test]
-    // fn unclosed_quote() {
-    //     assert_eq!(
-    //         parse_input("echo 'hello world".to_string()),
-    //         Err("Unclosed quote mark")
-    //     );
-    // }
+    #[test]
+    fn unclosed_quote() {
+        assert_eq!(
+            parse_input("echo 'hello world".to_string()),
+            Err("Unclosed quote mark")
+        );
+    }
     #[test]
     fn backslash() {
         assert_eq!(
@@ -226,7 +211,7 @@ mod test {
         );
         assert_eq!(
             parse_input(r#"echo \'\"literal quotes\"\'"#.to_string()).unwrap(),
-            ["echo", r#"'"literal quotes"'"#]
+            ["echo", "'\"literal", "quotes\"'"]
         );
         assert_eq!(
             parse_input(r#"echo ignore\_backslash"#.to_string()).unwrap(),
@@ -244,6 +229,14 @@ mod test {
                 "/tmp/pig/ignore_69",
                 r"/tmp/pig/just_one_\_52"
             ]
+        );
+        assert_eq!(
+            parse_input(r"echo test\nexample  next".to_string()).unwrap(),
+            ["echo", "testnexample", "next"]
+        );
+        assert_eq!(
+            parse_input(r"echo 'hello\world'".to_string()).unwrap(),
+            ["echo", r"hello\world"]
         );
     }
 }
