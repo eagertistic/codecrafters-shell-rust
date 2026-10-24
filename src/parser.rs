@@ -30,34 +30,39 @@ pub fn get_user_input() -> String {
 }
 // Initial parsing of the user input
 pub fn parse_input(input: String) -> Result<Vec<String>, &'static str> {
-    let input_iter = input.chars();
+    let mut input_iter = input.chars().peekable();
     let mut tokens = Vec::new();
     let mut chunk = String::new();
     let mut current_state = SpecialCharacter::Normal; // In quote or not 
     let mut started = false; // This handles whitespace inside a quoted string and empty string input 
 
-    for c in input_iter {
+    while let Some(c) = input_iter.next() {
         match (&current_state, c) {
             // This handles the opening single quote
             (SpecialCharacter::Normal, '\'') => {
+                // DEBUG! SHOULD DELETE LATER! println!("enters the opening single quote!");
                 current_state = SpecialCharacter::SingleQuote;
                 started = true;
             }
             // This handles the closing single quote
             (SpecialCharacter::SingleQuote, '\'') => {
+                // DEBUG! SHOULD DELETE LATER! println!("time to close the single quote!");
                 current_state = SpecialCharacter::Normal;
             }
             // This handles the opening double quote
             (SpecialCharacter::Normal, '"') => {
+                // DEBUG! SHOULD DELETE LATER! println!("time to enter the double quote!");
                 current_state = SpecialCharacter::DoubleQuote;
                 started = true;
             }
             // This handles the closing double quote
             (SpecialCharacter::DoubleQuote, '"') => {
+                // DEBUG! SHOULD DELETE LATER! println!("time to enter the closing quote!");
                 current_state = SpecialCharacter::Normal;
             }
             // This handles the backslash
             (SpecialCharacter::Normal, '\\') => {
+                // DEBUG! SHOULD DELETE LATER! println!("enter the backslash mode");
                 current_state = SpecialCharacter::BackSlash;
             }
             // This handles the single quote after the backslash
@@ -65,15 +70,33 @@ pub fn parse_input(input: String) -> Result<Vec<String>, &'static str> {
                 current_state = SpecialCharacter::Normal;
                 chunk.push(c);
                 started = true;
+                // DEBUG! SHOULD DELETE LATER! println!("backslash push this element : {}", c);
             }
             // Backslash has no meaning inside single quotes
             (SpecialCharacter::SingleQuote, '\\') => {
-                chunk.push('\\');
+                if input_iter.peek() == Some(&'\\') {
+                    input_iter.next();
+                }
+
+                // DEBUG! SHOULD DELETE LATER! println!("single quote push the backlash symbol");
+                chunk.push('\\'); // when where's only one backslash present 
                 started = true;
             }
-            // Backslash has no meaning inside double quotes
+            // Backslash gets collapsed inside double quotes
             (SpecialCharacter::DoubleQuote, '\\') => {
-                chunk.push('\\');
+                match input_iter.peek() {
+                    Some('\\') => {
+                        input_iter.next();
+                        chunk.push('\\');
+                    }
+                    Some('"') => {
+                        input_iter.next();
+                        chunk.push('"');
+                    }
+                    _ => {
+                        chunk.push('\\');
+                    }
+                }
                 started = true;
             }
             // This handles whitespace as delimiter
@@ -84,6 +107,7 @@ pub fn parse_input(input: String) -> Result<Vec<String>, &'static str> {
                 }
             }
             _ => {
+                // DEBUG! SHOULD DELETE LATER! println!("This char is getting pushed {}", c);
                 chunk.push(c);
                 started = true;
             }
