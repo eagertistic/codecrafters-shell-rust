@@ -3,6 +3,12 @@ use std::path::PathBuf;
 pub enum UserCommand {
     Builtin(BuiltinCommand),
     Unknown(Vec<String>),
+    Redirection(Redirect),
+}
+
+pub struct Redirect {
+    pub output: Vec<String>,
+    pub file_paths: Vec<String>,
 }
 
 pub enum BuiltinCommand {
@@ -28,6 +34,32 @@ pub fn get_user_input() -> String {
     io::stdin().read_line(&mut command).unwrap();
     command.trim().to_string()
 }
+
+// This parse command that has seperator symbol >
+pub fn parse_redirection(argument: Vec<String>) -> Result<Redirect, &'static str> {
+    let mut argument_iter = argument.into_iter();
+    let mut output = Vec::new();
+    let mut file_paths = Vec::new();
+
+    while let Some(chunk) = argument_iter.next() {
+        match chunk.as_str() {
+            ">" | "1>" => match argument_iter.next() {
+                // In case >> double redireciton happens
+                Some(file_name) if !matches!(file_name.as_str(), ">" | "1>") => {
+                    file_paths.push(file_name);
+                }
+                _ => {
+                    return Err("Missing filename after >");
+                }
+            },
+            _ => {
+                output.push(chunk);
+            }
+        }
+    }
+    Ok(Redirect { output, file_paths })
+}
+
 // Initial parsing of the user input
 pub fn parse_input(input: String) -> Result<Vec<String>, &'static str> {
     let mut input_iter = input.chars().peekable();
@@ -72,33 +104,18 @@ pub fn parse_input(input: String) -> Result<Vec<String>, &'static str> {
                 started = true;
                 // DEBUG! SHOULD DELETE LATER! println!("backslash push this element : {}", c);
             }
-            // Backslash has no meaning inside single quotes
-            (SpecialCharacter::SingleQuote, '\\') => {
-                if input_iter.peek() == Some(&'\\') {
-                    input_iter.next();
-                }
-
-                // DEBUG! SHOULD DELETE LATER! println!("single quote push the backlash symbol");
-                chunk.push('\\'); // when where's only one backslash present 
-                started = true;
-            }
             // Backslash gets collapsed inside double quotes
-            (SpecialCharacter::DoubleQuote, '\\') => {
-                match input_iter.peek() {
-                    Some('\\') => {
-                        input_iter.next();
-                        chunk.push('\\');
-                    }
-                    Some('"') => {
-                        input_iter.next();
-                        chunk.push('"');
-                    }
-                    _ => {
-                        chunk.push('\\');
-                    }
+            (SpecialCharacter::DoubleQuote, '\\') => match input_iter.peek().copied() {
+                // This checks the next element
+                Some(char @ ('\\' | '"')) => {
+                    input_iter.next();
+                    chunk.push(char);
                 }
-                started = true;
-            }
+                _ => {
+                    // In case there's only one backslash inside the quotation marks
+                    chunk.push('\\');
+                }
+            },
             // This handles whitespace as delimiter
             (SpecialCharacter::Normal, ' ') => {
                 if started {
@@ -129,6 +146,11 @@ pub fn parse_input(input: String) -> Result<Vec<String>, &'static str> {
 // Parse the first keyword to check if it is a command
 pub fn parse_command(command: Vec<String>) -> UserCommand {
     let mut input = command.iter().map(String::as_str);
+    let has_redirector = command.iter().any(|c| matches!(c.as_str(), ">" | "1>"));
+
+    if has_redirector {
+        return Redirection(parse_redirection(command).expect("Parse expect"));
+    }
 
     match input.next() {
         Some("exit") => Builtin(Exit),
