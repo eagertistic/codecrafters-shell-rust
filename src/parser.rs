@@ -8,7 +8,8 @@ pub enum UserCommand {
 
 pub struct Redirect {
     pub output: Vec<String>,
-    pub file_paths: Vec<String>,
+    pub targets: Vec<String>,
+    pub orders: Vec<String>,
 }
 
 pub enum BuiltinCommand {
@@ -22,7 +23,7 @@ pub enum BuiltinCommand {
 pub enum SpecialCharacter {
     SingleQuote,
     DoubleQuote,
-    BackSlash,
+    // BackSlash,
     Normal,
 }
 
@@ -39,25 +40,30 @@ pub fn get_user_input() -> String {
 pub fn parse_redirection(argument: Vec<String>) -> Result<Redirect, &'static str> {
     let mut argument_iter = argument.into_iter();
     let mut output = Vec::new();
-    let mut file_paths = Vec::new();
+    let mut targets = Vec::new();
+    let mut orders = Vec::new();
 
     while let Some(chunk) = argument_iter.next() {
         match chunk.as_str() {
-            ">" | "1>" => match argument_iter.next() {
-                // In case >> double redireciton happens
-                Some(file_name) if !matches!(file_name.as_str(), ">" | "1>") => {
-                    file_paths.push(file_name);
+            ">" | "1>" | "2>" => {
+                orders.push(chunk);
+                match argument_iter.next() {
+                    Some(target) => {
+                        targets.push(target);
+                    }
+                    None => return Err("Redirection Error! Please specify the target"),
                 }
-                _ => {
-                    return Err("Missing filename after >");
-                }
-            },
+            }
             _ => {
                 output.push(chunk);
             }
         }
     }
-    Ok(Redirect { output, file_paths })
+    Ok(Redirect {
+        output,
+        targets,
+        orders,
+    })
 }
 
 // Initial parsing of the user input
@@ -94,15 +100,9 @@ pub fn parse_input(input: String) -> Result<Vec<String>, &'static str> {
             }
             // This handles the backslash
             (SpecialCharacter::Normal, '\\') => {
-                // DEBUG! SHOULD DELETE LATER! println!("enter the backslash mode");
-                current_state = SpecialCharacter::BackSlash;
-            }
-            // This handles the single quote after the backslash
-            (SpecialCharacter::BackSlash, c) => {
-                current_state = SpecialCharacter::Normal;
-                chunk.push(c);
-                started = true;
-                // DEBUG! SHOULD DELETE LATER! println!("backslash push this element : {}", c);
+                if let Some(next) = input_iter.next() {
+                    chunk.push(next);
+                }
             }
             // Backslash gets collapsed inside double quotes
             (SpecialCharacter::DoubleQuote, '\\') => match input_iter.peek().copied() {
@@ -146,7 +146,9 @@ pub fn parse_input(input: String) -> Result<Vec<String>, &'static str> {
 // Parse the first keyword to check if it is a command
 pub fn parse_command(command: Vec<String>) -> UserCommand {
     let mut input = command.iter().map(String::as_str);
-    let has_redirector = command.iter().any(|c| matches!(c.as_str(), ">" | "1>"));
+    let has_redirector = command
+        .iter()
+        .any(|c| matches!(c.as_str(), ">" | "1>" | "2>"));
 
     if has_redirector {
         return Redirection(parse_redirection(command).expect("Parse expect"));

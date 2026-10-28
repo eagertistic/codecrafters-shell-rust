@@ -4,7 +4,7 @@ use std::fs::File;
 use std::io::{self, Write};
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
-use std::process::{Command, ExitCode};
+use std::process::{Command, ExitCode, Stdio};
 
 mod parser;
 
@@ -89,20 +89,32 @@ fn type_command(argument: &str) {
 }
 
 // This function implement logic for type Direction
-fn redirect_command(output: Vec<String>, file_paths: Vec<String>) {
+fn redirect_command(output: Vec<String>, targets: Vec<String>, orders: Vec<String>) {
     let program = &output[0];
+
     let args = &output[1..];
-    for file_path in file_paths {
-        let mut file = File::create(file_path).expect("should be able to create a file");
 
-        let std_output = Command::new(program)
-            .args(args)
-            .output()
-            .expect("Failed to spawn the generator process");
+    let mut command = Command::new(program);
+    command.args(args);
 
-        file.write_all(&std_output.stdout).expect("Writing expect");
-        io::stderr().write_all(&std_output.stderr).unwrap();
+    for (target, order) in targets.iter().zip(orders.iter()) {
+        let file = File::create(target).expect("Failed to create file");
+
+        match order.as_str() {
+            "1>" | ">" => {
+                command.stdout(file);
+            }
+            "2>" => {
+                command.stderr(file);
+            }
+            _ => {
+                // This does nothing
+            }
+        }
     }
+    command
+        .status()
+        .expect("process should execute successfully");
 }
 
 fn run_command(command: Vec<String>) -> bool {
@@ -127,8 +139,12 @@ fn run_command(command: Vec<String>) -> bool {
         Unknown(command) => {
             execute(command);
         }
-        Redirection(Redirect { output, file_paths }) => {
-            redirect_command(output, file_paths);
+        Redirection(Redirect {
+            output,
+            targets,
+            orders,
+        }) => {
+            redirect_command(output, targets, orders);
         }
     }
     true
