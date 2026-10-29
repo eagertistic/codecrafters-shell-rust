@@ -1,0 +1,95 @@
+use crate::helper::*;
+use std::env;
+use std::fs::{File, OpenOptions};
+use std::io::{self, Write};
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+// This function implement logic for type Direction
+pub fn redirect_command(output: Vec<String>, targets: Vec<String>, orders: Vec<String>) {
+    let program = &output[0];
+
+    let args = &output[1..];
+
+    let mut command = Command::new(program);
+    command.args(args);
+
+    for (target, order) in targets.iter().zip(orders.iter()) {
+        match order.as_str() {
+            "1>" | ">" => {
+                let file = File::create(target).expect("Failed to create file");
+                command.stdout(file);
+            }
+            "2>" => {
+                let file = File::create(target).expect("Failed to create file");
+                command.stderr(file);
+            }
+            ">>" | "1>>" => {
+                let file = OpenOptions::new().append(true).create(true).open(target);
+                command.stdout(file.expect("Failed to double redirect to a file"));
+            }
+            _ => {
+                // This does nothing
+            }
+        }
+    }
+    command
+        .status()
+        .expect("process should execute successfully");
+}
+
+// This function implements the logic for type builtin
+pub fn type_command(argument: &str) {
+    let builtins = ["exit", "echo", "type", "pwd", "cd"];
+
+    if builtins.contains(&argument) {
+        println!("{} is a shell builtin", argument);
+        return;
+    }
+
+    match find_executable(argument) {
+        Some(path) => {
+            println!("{} is {}", argument, path.display());
+        }
+        None => {
+            println!("{}: not found", argument);
+        }
+    }
+}
+
+// This function implements the logic for cd builtin
+pub fn move_command(path: PathBuf) {
+    let home_path = get_env_var("HOME").unwrap();
+    let tilde = Path::new("~");
+    if path != tilde {
+        match env::set_current_dir(&path) {
+            Ok(_) => {}
+            Err(_) => println!("cd: {}: No such file or directory", path.display()),
+        }
+    } else {
+        env::set_current_dir(home_path).unwrap()
+    }
+}
+
+// This function executes the file and It's mostly implemented for other executiables
+pub fn execute(argument: Vec<String>) {
+    let mut argument_iter = argument.into_iter();
+    // split at redirect operator if it exists
+
+    let Some(executable) = argument_iter.next() else {
+        return;
+    };
+
+    match find_executable(&executable) {
+        Some(_) => {
+            let output = Command::new(&executable)
+                .args(argument_iter)
+                .output()
+                .expect("The command should start");
+
+            io::stdout().write_all(&output.stdout).unwrap();
+            io::stderr().write_all(&output.stderr).unwrap();
+        }
+        None => println!("{}: command not found", executable),
+    }
+}

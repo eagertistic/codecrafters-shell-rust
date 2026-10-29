@@ -45,7 +45,7 @@ pub fn parse_redirection(argument: Vec<String>) -> Result<Redirect, &'static str
 
     while let Some(chunk) = argument_iter.next() {
         match chunk.as_str() {
-            ">" | "1>" | "2>" => {
+            ">" | "1>" | "2>" | ">>" | "1>>" => {
                 orders.push(chunk);
                 match argument_iter.next() {
                     Some(target) => {
@@ -148,7 +148,7 @@ pub fn parse_command(command: Vec<String>) -> UserCommand {
     let mut input = command.iter().map(String::as_str);
     let has_redirector = command
         .iter()
-        .any(|c| matches!(c.as_str(), ">" | "1>" | "2>"));
+        .any(|c| matches!(c.as_str(), ">" | "1>" | "2>" | "1>>" | ">>"));
 
     if has_redirector {
         return Redirection(parse_redirection(command).expect("Parse expect"));
