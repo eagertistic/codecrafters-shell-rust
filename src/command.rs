@@ -28,6 +28,11 @@ pub fn redirect_command(output: Vec<String>, targets: Vec<String>, orders: Vec<S
                 let file = OpenOptions::new().append(true).create(true).open(target);
                 command.stdout(file.expect("Failed to double redirect to a file"));
             }
+            "2>>" => {
+                let file = OpenOptions::new().append(true).create(true).open(target);
+                command
+                    .stderr(file.expect("Failed to double redirect to a file with error message"));
+            }
             _ => {
                 // This does nothing
             }
