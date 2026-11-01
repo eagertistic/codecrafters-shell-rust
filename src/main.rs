@@ -1,12 +1,13 @@
 use std::env;
-use std::io::{self, Write};
 use std::process::ExitCode;
 
 mod command;
+mod get_user_input;
 mod helper;
 mod parser;
 
 use command::*;
+use get_user_input::get_user_input;
 use parser::{BuiltinCommand::*, UserCommand::*, *};
 
 fn run_command(command: Vec<String>) -> bool {
@@ -44,10 +45,8 @@ fn run_command(command: Vec<String>) -> bool {
 
 fn main() -> ExitCode {
     loop {
-        print!("$ ");
-        io::stdout().flush().unwrap();
         let user_input = get_user_input();
-        let command = parse_input(user_input).expect("Parsing expect:");
+        let command = parse_input(user_input.unwrap()).expect("Parsing expect:");
         if !run_command(command) {
             return ExitCode::from(0);
         };

@@ -1,4 +1,3 @@
-use std::io;
 use std::path::PathBuf;
 pub enum UserCommand {
     Builtin(BuiltinCommand),
@@ -23,18 +22,11 @@ pub enum BuiltinCommand {
 pub enum SpecialCharacter {
     SingleQuote,
     DoubleQuote,
-    // BackSlash,
     Normal,
 }
 
 use BuiltinCommand::*;
 use UserCommand::*;
-
-pub fn get_user_input() -> String {
-    let mut command = String::new();
-    io::stdin().read_line(&mut command).unwrap();
-    command.trim().to_string()
-}
 
 // This parse command that has seperator symbol >
 pub fn parse_redirection(argument: Vec<String>) -> Result<Redirect, &'static str> {

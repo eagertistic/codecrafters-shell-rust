@@ -5,6 +5,8 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+const BUILTINS: [&str; 5] = ["exit", "echo", "type", "pwd", "cd"];
+
 // This function implement logic for type Direction
 pub fn redirect_command(output: Vec<String>, targets: Vec<String>, orders: Vec<String>) {
     let program = &output[0];
@@ -45,9 +47,7 @@ pub fn redirect_command(output: Vec<String>, targets: Vec<String>, orders: Vec<S
 
 // This function implements the logic for type builtin
 pub fn type_command(argument: &str) {
-    let builtins = ["exit", "echo", "type", "pwd", "cd"];
-
-    if builtins.contains(&argument) {
+    if BUILTINS.contains(&argument) {
         println!("{} is a shell builtin", argument);
         return;
     }
