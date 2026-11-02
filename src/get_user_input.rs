@@ -2,7 +2,7 @@ use crossterm::cursor::{self, MoveLeft};
 use crossterm::event::{Event, KeyCode, KeyEventKind, KeyModifiers, read};
 use crossterm::execute;
 use crossterm::terminal::{Clear, ClearType, disable_raw_mode, enable_raw_mode};
-use std::io::{self, Write};
+use std::io::{self, Write, stdout};
 struct RawModeGuard;
 
 impl RawModeGuard {
@@ -27,6 +27,8 @@ fn autocomplete(input: &str) -> String {
         .collect();
 
     if command_iters.len() > 1 || command_iters.is_empty() {
+        print!("\x07");
+        stdout().flush().unwrap();
         return input.to_string();
     }
 
