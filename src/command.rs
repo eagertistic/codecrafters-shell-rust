@@ -5,7 +5,7 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-const BUILTINS: [&str; 5] = ["exit", "echo", "type", "pwd", "cd"];
+pub const BUILTINS: [&str; 5] = ["exit", "echo", "type", "pwd", "cd"];
 
 // This function implement logic for type Direction
 pub fn redirect_command(output: Vec<String>, targets: Vec<String>, orders: Vec<String>) {

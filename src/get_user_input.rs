@@ -1,7 +1,10 @@
+use crate::command::BUILTINS;
+use crate::helper::check_permission;
 use crossterm::cursor::{self, MoveLeft};
 use crossterm::event::{Event, KeyCode, KeyEventKind, KeyModifiers, read};
 use crossterm::execute;
 use crossterm::terminal::{Clear, ClearType, disable_raw_mode, enable_raw_mode};
+use std::env;
 use std::io::{self, Write, stdout};
 struct RawModeGuard;
 
@@ -18,21 +21,40 @@ impl Drop for RawModeGuard {
     }
 }
 
-fn autocomplete(input: &str) -> String {
-    let commands = ["echo", "exit", "pwd", "cd", "type"];
+fn autocomplete(input: &str) -> io::Result<String> {
+    let mut matches: Vec<String> = Vec::new();
 
-    let command_iters: Vec<&str> = commands
-        .into_iter()
-        .filter(|cmd| cmd.starts_with(input))
-        .collect();
-
-    if command_iters.len() > 1 || command_iters.is_empty() {
-        print!("\x07");
-        stdout().flush().unwrap();
-        return input.to_string();
+    for cmd in BUILTINS.iter() {
+        if cmd.starts_with(input) {
+            matches.push(cmd.to_string());
+        }
     }
 
-    command_iters[0].to_string()
+    if let Some(paths) = env::var_os("PATH") {
+        for path in env::split_paths(&paths) {
+            if let Ok(entrys) = std::fs::read_dir(path) {
+                for entry in entrys.flatten() {
+                    if let Some(name) = entry.file_name().to_str()
+                        && name.starts_with(input)
+                        && check_permission(&entry.path())
+                    {
+                        matches.push(name.to_string());
+                    }
+                }
+            }
+        }
+    }
+
+    matches.sort();
+    matches.dedup();
+
+    if matches.len() > 1 || matches.is_empty() {
+        print!("\x07");
+        stdout().flush()?;
+        return Ok(input.to_string());
+    }
+
+    Ok(matches[0].to_string())
 }
 
 pub fn get_user_input() -> io::Result<String> {
@@ -74,7 +96,7 @@ pub fn get_user_input() -> io::Result<String> {
                 }
 
                 KeyCode::Tab => {
-                    let result = autocomplete(&input);
+                    let result = autocomplete(&input)?;
 
                     if result != input
                         && let Some(suffix) = result.strip_prefix(&input)
