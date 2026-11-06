@@ -5,7 +5,7 @@ use crossterm::event::{Event, KeyCode, KeyEventKind, KeyModifiers, read};
 use crossterm::execute;
 use crossterm::terminal::{Clear, ClearType, disable_raw_mode, enable_raw_mode};
 use std::env;
-use std::io::{self, Write, stdout};
+use std::io::{self, Write};
 struct RawModeGuard;
 
 impl RawModeGuard {
@@ -21,7 +21,7 @@ impl Drop for RawModeGuard {
     }
 }
 
-fn autocomplete(input: &str) -> io::Result<String> {
+fn autocomplete(input: &str) -> Vec<String> {
     let mut matches: Vec<String> = Vec::new();
 
     for cmd in BUILTINS.iter() {
@@ -48,19 +48,14 @@ fn autocomplete(input: &str) -> io::Result<String> {
     matches.sort();
     matches.dedup();
 
-    if matches.len() > 1 || matches.is_empty() {
-        print!("\x07");
-        stdout().flush()?;
-        return Ok(input.to_string());
-    }
-
-    Ok(matches[0].to_string())
+    matches
 }
 
 pub fn get_user_input() -> io::Result<String> {
     let _guard = RawModeGuard::new()?;
     let mut input = String::new();
     let mut stdout = io::stdout();
+    let mut has_pressed = false; // This checks if user pressed tab 
 
     execute!(stdout, cursor::Show)?;
 
@@ -84,6 +79,7 @@ pub fn get_user_input() -> io::Result<String> {
                 }
 
                 KeyCode::Char(c) => {
+                    has_pressed = false;
                     input.push(c);
                     write!(stdout, "{c}")?;
                     stdout.flush()?;
@@ -91,21 +87,37 @@ pub fn get_user_input() -> io::Result<String> {
 
                 KeyCode::Backspace => {
                     if input.pop().is_some() {
+                        has_pressed = false; // This handles the case when a user pressed tab once but change the input right after 
                         execute!(stdout, MoveLeft(1), Clear(ClearType::UntilNewLine))?;
                     }
                 }
 
                 KeyCode::Tab => {
-                    let result = autocomplete(&input)?;
+                    let mut matches = autocomplete(&input);
 
-                    if result != input
-                        && let Some(suffix) = result.strip_prefix(&input)
+                    // Rings the bell regardless of tab pressed
+                    if matches.is_empty() || matches.len() > 1 && !has_pressed {
+                        print!("\x07");
+                        stdout.flush()?;
+                        has_pressed = true;
+                    }
+                    // This handles the case where there is only one match
+                    else if matches.len() == 1
+                        && let Some(suffix) = matches[0].strip_prefix(&input)
+                    // transform the string element within the vector
                     {
                         write!(stdout, "{suffix} ")?;
                         stdout.flush()?;
-
-                        input = result;
+                        input = matches.remove(0);
                         input.push(' ');
+                    }
+                    // This handles multiple options
+                    else {
+                        let options = matches.join("  ");
+                        write!(stdout, "\r\n{options}\r\n")?;
+                        stdout.flush()?;
+                        write!(stdout, "$ {input}")?;
+                        stdout.flush()?;
                     }
                 }
 
