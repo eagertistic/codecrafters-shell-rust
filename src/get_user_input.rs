@@ -51,6 +51,25 @@ fn autocomplete(input: &str) -> Vec<String> {
     matches
 }
 
+// Longest common prefix for autocomplete options
+fn lcp(matches: &[String]) -> String {
+    let mut matches_iters = matches.iter();
+
+    let first = matches_iters
+        .next()
+        .expect("LCP requires at least one match");
+
+    let mut common_prefix = first.to_string();
+
+    for option in matches_iters {
+        while !option.starts_with(&common_prefix) {
+            common_prefix.pop();
+        }
+    }
+
+    common_prefix
+}
+
 pub fn get_user_input() -> io::Result<String> {
     let _guard = RawModeGuard::new()?;
     let mut input = String::new();
@@ -95,30 +114,40 @@ pub fn get_user_input() -> io::Result<String> {
                 KeyCode::Tab => {
                     let mut matches = autocomplete(&input);
 
-                    // Rings the bell regardless of tab pressed
-                    if matches.is_empty() || matches.len() > 1 && !has_pressed {
-                        print!("\x07");
-                        stdout.flush()?;
-                        has_pressed = true;
+                    match matches.len() {
+                        // Rings the bell regardless of tab pressed
+                        0 => {
+                            write!(stdout, "\x07")?;
+                        }
+                        // This handles the case where there is only one match
+                        1 => {
+                            let completion = matches.remove(0);
+
+                            if let Some(suffix) = completion.strip_prefix(&input) {
+                                write!(stdout, "{suffix} ")?;
+                                input = completion;
+                                input.push(' ');
+                            }
+
+                            has_pressed = false;
+                        }
+                        // The first tab
+                        _ if !has_pressed => {
+                            let common_prefix = lcp(&matches);
+
+                            if let Some(suffix) = common_prefix.strip_prefix(&input) {
+                                write!(stdout, "{suffix}\x07")?;
+                                input = common_prefix;
+                            }
+                            has_pressed = true;
+                        }
+                        // This handles multiple options
+                        _ => {
+                            write!(stdout, "\r\n{}\r\n$ {input}", matches.join("  "))?;
+                        }
                     }
-                    // This handles the case where there is only one match
-                    else if matches.len() == 1
-                        && let Some(suffix) = matches[0].strip_prefix(&input)
-                    // transform the string element within the vector
-                    {
-                        write!(stdout, "{suffix} ")?;
-                        stdout.flush()?;
-                        input = matches.remove(0);
-                        input.push(' ');
-                    }
-                    // This handles multiple options
-                    else {
-                        let options = matches.join("  ");
-                        write!(stdout, "\r\n{options}\r\n")?;
-                        stdout.flush()?;
-                        write!(stdout, "$ {input}")?;
-                        stdout.flush()?;
-                    }
+
+                    stdout.flush()?;
                 }
 
                 _ => {}
