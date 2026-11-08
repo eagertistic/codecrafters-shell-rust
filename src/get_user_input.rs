@@ -1,5 +1,5 @@
 use crate::command::BUILTINS;
-use crate::helper::check_permission;
+use crate::helper::{check_permission, find_current_files};
 use crossterm::cursor::{self, MoveLeft};
 use crossterm::event::{Event, KeyCode, KeyEventKind, KeyModifiers, read};
 use crossterm::execute;
@@ -23,6 +23,9 @@ impl Drop for RawModeGuard {
 
 fn autocomplete(input: &str) -> Vec<String> {
     let mut matches: Vec<String> = Vec::new();
+
+    matches
+        .extend(find_current_files(input).expect("Should be able to find files under current dir"));
 
     for cmd in BUILTINS.iter() {
         if cmd.starts_with(input) {
@@ -112,7 +115,7 @@ pub fn get_user_input() -> io::Result<String> {
                 }
 
                 KeyCode::Tab => {
-                    let mut matches = autocomplete(&input);
+                    let mut matches = autocomplete(input.trim());
 
                     match matches.len() {
                         // Rings the bell regardless of tab pressed
@@ -123,9 +126,12 @@ pub fn get_user_input() -> io::Result<String> {
                         1 => {
                             let completion = matches.remove(0);
 
-                            if let Some(suffix) = completion.strip_prefix(&input) {
+                            // Handle the input with whitespaces
+                            let input_slice = input.rsplit(" ").next().unwrap_or("");
+
+                            if let Some(suffix) = completion.strip_prefix(input_slice) {
                                 write!(stdout, "{suffix} ")?;
-                                input = completion;
+                                input.push_str(suffix);
                                 input.push(' ');
                             }
 
