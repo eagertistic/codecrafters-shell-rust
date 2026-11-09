@@ -69,7 +69,7 @@ pub fn move_command(path: PathBuf) {
     if path != tilde {
         match env::set_current_dir(&path) {
             Ok(_) => {}
-            Err(_) => println!("cd: {}: No such file or directory", path.display()),
+            Err(_) => eprintln!("cd: {}: No such file or directory", path.display()),
         }
     } else {
         env::set_current_dir(home_path).unwrap()

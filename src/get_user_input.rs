@@ -1,5 +1,5 @@
 use crate::command::BUILTINS;
-use crate::helper::{check_permission, find_current_files};
+use crate::helper::{check_permission, find_target_files};
 use crossterm::cursor::{self, MoveLeft};
 use crossterm::event::{Event, KeyCode, KeyEventKind, KeyModifiers, read};
 use crossterm::execute;
@@ -24,24 +24,27 @@ impl Drop for RawModeGuard {
 fn autocomplete(input: &str) -> Vec<String> {
     let mut matches: Vec<String> = Vec::new();
 
-    matches
-        .extend(find_current_files(input).expect("Should be able to find files under current dir"));
-
-    for cmd in BUILTINS.iter() {
-        if cmd.starts_with(input) {
-            matches.push(cmd.to_string());
+    // Because split_once returns None if there's no matched delimiter
+    if let Some((_, rest)) = input.split_once(' ') {
+        matches.extend(
+            find_target_files(rest).expect("Should be able to find files under target dir"),
+        );
+    } else {
+        for cmd in BUILTINS.iter() {
+            if cmd.starts_with(input) {
+                matches.push(cmd.to_string());
+            }
         }
-    }
-
-    if let Some(paths) = env::var_os("PATH") {
-        for path in env::split_paths(&paths) {
-            if let Ok(entrys) = std::fs::read_dir(path) {
-                for entry in entrys.flatten() {
-                    if let Some(name) = entry.file_name().to_str()
-                        && name.starts_with(input)
-                        && check_permission(&entry.path())
-                    {
-                        matches.push(name.to_string());
+        if let Some(paths) = env::var_os("PATH") {
+            for path in env::split_paths(&paths) {
+                if let Ok(entrys) = std::fs::read_dir(path) {
+                    for entry in entrys.flatten() {
+                        if let Some(name) = entry.file_name().to_str()
+                            && name.starts_with(input)
+                            && check_permission(&entry.path())
+                        {
+                            matches.push(name.to_string());
+                        }
                     }
                 }
             }
@@ -115,41 +118,59 @@ pub fn get_user_input() -> io::Result<String> {
                 }
 
                 KeyCode::Tab => {
-                    let mut matches = autocomplete(input.trim());
+                    if input.chars().all(|c| c == '\t') || input.is_empty() {
+                        input.push('\t');
+                    } else {
+                        let mut matches = autocomplete(input.trim());
 
-                    match matches.len() {
-                        // Rings the bell regardless of tab pressed
-                        0 => {
-                            write!(stdout, "\x07")?;
-                        }
-                        // This handles the case where there is only one match
-                        1 => {
-                            let completion = matches.remove(0);
-
-                            // Handle the input with whitespaces
-                            let input_slice = input.rsplit(" ").next().unwrap_or("");
-
-                            if let Some(suffix) = completion.strip_prefix(input_slice) {
-                                write!(stdout, "{suffix} ")?;
-                                input.push_str(suffix);
-                                input.push(' ');
+                        match matches.len() {
+                            // Rings the bell regardless of tab pressed
+                            0 => {
+                                write!(stdout, "\x07")?;
                             }
+                            // This handles the case where there is only one match
+                            1 => {
+                                let completion = matches.remove(0);
 
-                            has_pressed = false;
-                        }
-                        // The first tab
-                        _ if !has_pressed => {
-                            let common_prefix = lcp(&matches);
+                                // Handle the input with whitespaces
+                                let (_, mut input_slice) =
+                                    input.split_once(" ").unwrap_or(("", &input));
 
-                            if let Some(suffix) = common_prefix.strip_prefix(&input) {
-                                write!(stdout, "{suffix}\x07")?;
-                                input = common_prefix;
+                                if input_slice.contains("/") {
+                                    input_slice = input_slice.rsplit("/").next().unwrap();
+                                }
+
+                                if let Some(suffix) = completion.strip_prefix(input_slice) {
+                                    write!(stdout, "{suffix} ")?;
+                                    input.push_str(suffix);
+                                    input.push(' ');
+                                }
+
+                                has_pressed = true;
                             }
-                            has_pressed = true;
-                        }
-                        // This handles multiple options
-                        _ => {
-                            write!(stdout, "\r\n{}\r\n$ {input}", matches.join("  "))?;
+                            // The first tab
+                            _ if !has_pressed => {
+                                let common_prefix = lcp(&matches);
+
+                                let (_, mut common_prefix_slice) =
+                                    input.split_once(" ").unwrap_or(("", &input));
+
+                                if common_prefix_slice.contains("/") {
+                                    common_prefix_slice =
+                                        common_prefix_slice.rsplit("/").next().unwrap();
+                                }
+                                if let Some(suffix) =
+                                    common_prefix.strip_prefix(common_prefix_slice)
+                                {
+                                    write!(stdout, "{suffix}\x07")?;
+                                    input.push_str(suffix);
+                                }
+                                has_pressed = true;
+                            }
+                            // This handles multiple options
+                            _ => {
+                                write!(stdout, "\r\n{}\r\n$ {input}", matches.join("  "))?;
+                            }
                         }
                     }
 

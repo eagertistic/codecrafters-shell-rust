@@ -26,12 +26,16 @@ pub fn find_executable(executable: &str) -> Option<PathBuf> {
     None
 }
 
-pub fn find_current_files(input_slice: &str) -> io::Result<Vec<String>> {
+pub fn find_target_files(input_slice: &str) -> io::Result<Vec<String>> {
     let mut matches = Vec::new();
-    // convert the input so that only the command after whitespace is used
-    let word = input_slice.rsplit(char::is_whitespace).next().unwrap_or("");
-    // This functions check the current dir and fetch the file
-    for entry in std::fs::read_dir(".")? {
+
+    // only extract the slice after the rightmost / symbol
+    let (path, word) = input_slice.rsplit_once('/').unwrap_or((".", input_slice));
+    let mut path = path.to_string();
+    // Because rsplit_once exclude the delimiter
+    path.push('/');
+
+    for entry in std::fs::read_dir(path)? {
         let entry = entry?;
         let file_name = entry.file_name();
 
@@ -41,6 +45,5 @@ pub fn find_current_files(input_slice: &str) -> io::Result<Vec<String>> {
             matches.push(name.to_string());
         }
     }
-
     Ok(matches)
 }
