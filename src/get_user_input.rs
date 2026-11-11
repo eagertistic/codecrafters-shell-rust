@@ -1,11 +1,11 @@
 use crate::command::BUILTINS;
 use crate::helper::{check_permission, find_target_files};
-use crossterm::cursor::{self, MoveLeft};
+use crossterm::cursor::{self, MoveToColumn};
 use crossterm::event::{Event, KeyCode, KeyEventKind, KeyModifiers, read};
 use crossterm::execute;
 use crossterm::terminal::{Clear, ClearType, disable_raw_mode, enable_raw_mode};
-use std::env;
 use std::io::{self, Write};
+use std::{char, env};
 struct RawModeGuard;
 
 impl RawModeGuard {
@@ -32,7 +32,9 @@ fn autocomplete(input: &str) -> Vec<String> {
     } else {
         for cmd in BUILTINS.iter() {
             if cmd.starts_with(input) {
-                matches.push(cmd.to_string());
+                let mut completion = cmd.to_string();
+                completion.push(' ');
+                matches.push(completion);
             }
         }
         if let Some(paths) = env::var_os("PATH") {
@@ -43,7 +45,9 @@ fn autocomplete(input: &str) -> Vec<String> {
                             && name.starts_with(input)
                             && check_permission(&entry.path())
                         {
-                            matches.push(name.to_string());
+                            let mut completion = name.to_string();
+                            completion.push(' ');
+                            matches.push(completion);
                         }
                     }
                 }
@@ -113,15 +117,16 @@ pub fn get_user_input() -> io::Result<String> {
                 KeyCode::Backspace => {
                     if input.pop().is_some() {
                         has_pressed = false; // This handles the case when a user pressed tab once but change the input right after 
-                        execute!(stdout, MoveLeft(1), Clear(ClearType::UntilNewLine))?;
+                        redraw(&mut stdout, &input)?;
                     }
                 }
 
                 KeyCode::Tab => {
-                    if input.chars().all(|c| c == '\t') || input.is_empty() {
+                    if input.chars().all(char::is_whitespace) {
                         input.push('\t');
+                        write!(stdout, "{input}")?;
                     } else {
-                        let mut matches = autocomplete(input.trim());
+                        let mut matches = autocomplete(&input);
 
                         match matches.len() {
                             // Rings the bell regardless of tab pressed
@@ -141,9 +146,8 @@ pub fn get_user_input() -> io::Result<String> {
                                 }
 
                                 if let Some(suffix) = completion.strip_prefix(input_slice) {
-                                    write!(stdout, "{suffix} ")?;
+                                    write!(stdout, "{suffix}")?;
                                     input.push_str(suffix);
-                                    input.push(' ');
                                 }
 
                                 has_pressed = true;
@@ -181,4 +185,12 @@ pub fn get_user_input() -> io::Result<String> {
             }
         }
     }
+}
+
+// For handling tab key creates up to 8 unequal cursor position
+fn redraw(stdout: &mut io::Stdout, input: &str) -> io::Result<()> {
+    execute!(stdout, MoveToColumn(0), Clear(ClearType::CurrentLine))?;
+
+    write!(stdout, "$ {input}")?;
+    stdout.flush()
 }

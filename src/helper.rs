@@ -37,12 +37,19 @@ pub fn find_target_files(input_slice: &str) -> io::Result<Vec<String>> {
 
     for entry in std::fs::read_dir(path)? {
         let entry = entry?;
-        let file_name = entry.file_name();
 
-        if let Some(name) = file_name.to_str()
+        if let Some(name) = entry.file_name().to_str()
             && name.starts_with(word)
         {
-            matches.push(name.to_string());
+            let mut completion = name.to_string();
+
+            if entry.path().is_dir() {
+                completion.push('/');
+            } else {
+                completion.push(' ');
+            }
+
+            matches.push(completion);
         }
     }
     Ok(matches)
