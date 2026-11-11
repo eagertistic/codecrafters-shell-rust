@@ -17,7 +17,7 @@ pub enum BuiltinCommand {
     Type(String),
     Print,
     Move(Box<PathBuf>),
-    Complete,
+    Complete(String),
 }
 #[derive(PartialEq)]
 pub enum SpecialCharacter {
@@ -162,7 +162,10 @@ pub fn parse_command(command: Vec<String>) -> UserCommand {
             let path = PathBuf::from(input.next().unwrap());
             Builtin(Move(Box::new(path)))
         }
-        Some("complete") => Builtin(Complete),
+        Some("complete") => {
+            let message = input.collect::<Vec<_>>().join(" ");
+            Builtin(Complete(message))
+        }
         _ => Unknown(command),
     }
 }

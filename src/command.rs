@@ -98,3 +98,18 @@ pub fn execute(argument: Vec<String>) {
         None => println!("{}: command not found", executable),
     }
 }
+
+// This function implements the logic for complete Builtin
+pub fn complete_command(input_slice: String) {
+    let (_flag, mut command) = input_slice.split_once(' ').unwrap_or(("-p", ""));
+
+    if !input_slice.starts_with("-") && command.is_empty() {
+        command = &input_slice
+    }
+
+    if command.is_empty() {
+        println!("Please provide a command");
+    } else {
+        println!("complete: {command}: no completion specification");
+    }
+}

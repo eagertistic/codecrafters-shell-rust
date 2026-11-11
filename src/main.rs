@@ -39,7 +39,9 @@ fn run_command(command: Vec<String>) -> bool {
         }) => {
             redirect_command(buffer, targets, orders);
         }
-        Builtin(Complete) => {}
+        Builtin(Complete(command)) => {
+            complete_command(command);
+        }
     }
     true
 }
