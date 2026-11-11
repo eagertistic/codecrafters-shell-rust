@@ -25,7 +25,7 @@ fn autocomplete(input: &str) -> Vec<String> {
     let mut matches: Vec<String> = Vec::new();
 
     // Because split_once returns None if there's no matched delimiter
-    if let Some((_, rest)) = input.split_once(' ') {
+    if let Some((_, rest)) = input.rsplit_once(' ') {
         matches.extend(
             find_target_files(rest).expect("Should be able to find files under target dir"),
         );
@@ -139,7 +139,7 @@ pub fn get_user_input() -> io::Result<String> {
 
                                 // Handle the input with whitespaces
                                 let (_, mut input_slice) =
-                                    input.split_once(" ").unwrap_or(("", &input));
+                                    input.rsplit_once(" ").unwrap_or(("", &input));
 
                                 if input_slice.contains("/") {
                                     input_slice = input_slice.rsplit("/").next().unwrap();
@@ -157,7 +157,7 @@ pub fn get_user_input() -> io::Result<String> {
                                 let common_prefix = lcp(&matches);
 
                                 let (_, mut common_prefix_slice) =
-                                    input.split_once(" ").unwrap_or(("", &input));
+                                    input.rsplit_once(" ").unwrap_or(("", &input));
 
                                 if common_prefix_slice.contains("/") {
                                     common_prefix_slice =
