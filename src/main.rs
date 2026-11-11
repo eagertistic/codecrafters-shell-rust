@@ -33,12 +33,13 @@ fn run_command(command: Vec<String>) -> bool {
             execute(command);
         }
         Redirection(Redirect {
-            output,
+            buffer,
             targets,
             orders,
         }) => {
-            redirect_command(output, targets, orders);
+            redirect_command(buffer, targets, orders);
         }
+        Builtin(Complete) => {}
     }
     true
 }

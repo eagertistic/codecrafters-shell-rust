@@ -5,13 +5,13 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-pub const BUILTINS: [&str; 5] = ["exit", "echo", "type", "pwd", "cd"];
+pub const BUILTINS: [&str; 6] = ["exit", "echo", "type", "pwd", "cd", "complete"];
 
 // This function implement logic for type Direction
-pub fn redirect_command(output: Vec<String>, targets: Vec<String>, orders: Vec<String>) {
-    let program = &output[0];
+pub fn redirect_command(buffer: Vec<String>, targets: Vec<String>, orders: Vec<String>) {
+    let program = &buffer[0];
 
-    let args = &output[1..];
+    let args = &buffer[1..];
 
     let mut command = Command::new(program);
     command.args(args);

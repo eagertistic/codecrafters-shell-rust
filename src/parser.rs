@@ -6,7 +6,7 @@ pub enum UserCommand {
 }
 
 pub struct Redirect {
-    pub output: Vec<String>,
+    pub buffer: Vec<String>,
     pub targets: Vec<String>,
     pub orders: Vec<String>,
 }
@@ -17,6 +17,7 @@ pub enum BuiltinCommand {
     Type(String),
     Print,
     Move(Box<PathBuf>),
+    Complete,
 }
 #[derive(PartialEq)]
 pub enum SpecialCharacter {
@@ -31,7 +32,7 @@ use UserCommand::*;
 // This parse command that has seperator symbol >
 pub fn parse_redirection(argument: Vec<String>) -> Result<Redirect, &'static str> {
     let mut argument_iter = argument.into_iter();
-    let mut output = Vec::new();
+    let mut buffer = Vec::new();
     let mut targets = Vec::new();
     let mut orders = Vec::new();
 
@@ -47,12 +48,12 @@ pub fn parse_redirection(argument: Vec<String>) -> Result<Redirect, &'static str
                 }
             }
             _ => {
-                output.push(chunk);
+                buffer.push(chunk);
             }
         }
     }
     Ok(Redirect {
-        output,
+        buffer,
         targets,
         orders,
     })
@@ -161,6 +162,7 @@ pub fn parse_command(command: Vec<String>) -> UserCommand {
             let path = PathBuf::from(input.next().unwrap());
             Builtin(Move(Box::new(path)))
         }
+        Some("complete") => Builtin(Complete),
         _ => Unknown(command),
     }
 }
