@@ -1,5 +1,6 @@
 use std::env;
 use std::process::ExitCode;
+use std::{collections::HashMap, path::PathBuf};
 
 mod command;
 mod get_user_input;
@@ -10,7 +11,7 @@ use command::*;
 use get_user_input::get_user_input;
 use parser::{BuiltinCommand::*, UserCommand::*, *};
 
-fn run_command(command: Vec<String>) -> bool {
+fn run_command(command: Vec<String>, completions: &mut HashMap<String, PathBuf>) -> bool {
     let user_command = parse_command(command);
     match user_command {
         Builtin(Exit) => return false,
@@ -39,18 +40,19 @@ fn run_command(command: Vec<String>) -> bool {
         }) => {
             redirect_command(buffer, targets, orders);
         }
-        Builtin(Complete(command)) => {
-            complete_command(command);
+        Builtin(Complete(completer)) => {
+            complete_command(completer, completions);
         }
     }
     true
 }
 
 fn main() -> ExitCode {
+    let mut completions: HashMap<String, PathBuf> = HashMap::new();
     loop {
         let user_input = get_user_input();
         let command = parse_input(user_input.unwrap()).expect("Parsing expect:");
-        if !run_command(command) {
+        if !run_command(command, &mut completions) {
             return ExitCode::from(0);
         };
     }

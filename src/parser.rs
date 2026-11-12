@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::{path::PathBuf, str::FromStr};
 pub enum UserCommand {
     Builtin(BuiltinCommand),
     Unknown(Vec<String>),
@@ -11,13 +11,20 @@ pub struct Redirect {
     pub orders: Vec<String>,
 }
 
+// This struct is for complete
+pub enum CompleteAction {
+    Register { target: String, script: PathBuf },
+    Error,
+    Access { target: String },
+}
+
 pub enum BuiltinCommand {
     Exit,
     Echo(String),
     Type(String),
     Print,
     Move(Box<PathBuf>),
-    Complete(String),
+    Complete(CompleteAction),
 }
 #[derive(PartialEq)]
 pub enum SpecialCharacter {
@@ -163,8 +170,26 @@ pub fn parse_command(command: Vec<String>) -> UserCommand {
             Builtin(Move(Box::new(path)))
         }
         Some("complete") => {
-            let message = input.collect::<Vec<_>>().join(" ");
-            Builtin(Complete(message))
+            let arguments: Vec<&str> = input.collect();
+            let completer = match arguments.as_slice() {
+                ["-C", script, target] => CompleteAction::Register {
+                    target: target.to_string(),
+                    script: PathBuf::from_str(*script).unwrap(),
+                },
+                ["-C"] => {
+                    println!("missing argument for option: C");
+                    CompleteAction::Error
+                }
+                ["-p", target] => CompleteAction::Access {
+                    target: target.to_string(),
+                },
+                [target] => CompleteAction::Access {
+                    target: target.to_string(),
+                },
+                _ => CompleteAction::Error,
+            };
+
+            Builtin(Complete(completer))
         }
         _ => Unknown(command),
     }

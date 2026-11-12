@@ -1,4 +1,6 @@
 use crate::helper::*;
+use crate::parser::CompleteAction;
+use std::collections::HashMap;
 use std::env;
 use std::fs::{File, OpenOptions};
 use std::io::{self, Write};
@@ -100,16 +102,18 @@ pub fn execute(argument: Vec<String>) {
 }
 
 // This function implements the logic for complete Builtin
-pub fn complete_command(input_slice: String) {
-    let (_flag, mut command) = input_slice.split_once(' ').unwrap_or(("-p", ""));
-
-    if !input_slice.starts_with("-") && command.is_empty() {
-        command = &input_slice
-    }
-
-    if command.is_empty() {
-        println!("Please provide a command");
-    } else {
-        println!("complete: {command}: no completion specification");
+pub fn complete_command(completer: CompleteAction, completions: &mut HashMap<String, PathBuf>) {
+    match completer {
+        CompleteAction::Register { target, script } => {
+            completions.insert(target, script);
+        }
+        CompleteAction::Access { target } => {
+            if let Some(value) = completions.get(&target) {
+                println!("complete -C '{}' {target}", value.display())
+            } else {
+                println!("complete: {target}: no completion specification")
+            }
+        }
+        CompleteAction::Error => {}
     }
 }
