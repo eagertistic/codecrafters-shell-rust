@@ -133,9 +133,8 @@ pub fn get_user_input(completions: &HashMap<String, PathBuf>) -> io::Result<Stri
                         let script = completions.get(program).unwrap();
                         if check_permission(script) {
                             let result = completion(script)?;
-                            write!(stdout, "{result} ")?;
+                            write!(stdout, "{result}")?;
                             input.push_str(&result);
-                            input.push(' ');
                         }
                     } else {
                         let mut matches = autocomplete(&input);

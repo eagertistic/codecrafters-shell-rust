@@ -1,3 +1,4 @@
+use io::Write;
 use std::ffi::OsString;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
@@ -59,6 +60,12 @@ pub fn find_target_files(input_slice: &str) -> io::Result<Vec<String>> {
 pub fn completion(program: &PathBuf) -> io::Result<String> {
     let mut command = Command::new(program);
     let output_u8 = command.output()?.stdout;
-    let output = String::from_utf8(output_u8).expect("The bytes should be valid");
-    Ok(output.trim_end_matches(['\r', '\n']).to_string())
+    let mut output = String::from_utf8(output_u8).unwrap();
+    if output.is_empty() {
+        write!(std::io::stdout(), "\x07")?;
+        return Ok("".to_string());
+    }
+    output = output.trim_end_matches(['\r', '\n']).to_string();
+    output.push(' ');
+    Ok(output)
 }
