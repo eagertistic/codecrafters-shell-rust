@@ -174,7 +174,8 @@ pub fn parse_command(command: Vec<String>) -> UserCommand {
             let completer = match arguments.as_slice() {
                 ["-C", script, target] => CompleteAction::Register {
                     target: target.to_string(),
-                    script: PathBuf::from_str(*script).unwrap(),
+                    script: PathBuf::from_str(script)
+                        .expect("String is not ill-formated and Input is handled in parser logic"),
                 },
                 ["-C"] => {
                     println!("missing argument for option: C");

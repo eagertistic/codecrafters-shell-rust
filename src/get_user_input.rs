@@ -1,10 +1,12 @@
 use crate::command::BUILTINS;
-use crate::helper::{check_permission, find_target_files};
+use crate::helper::{check_permission, completion, find_target_files};
 use crossterm::cursor::{self, MoveToColumn};
 use crossterm::event::{Event, KeyCode, KeyEventKind, KeyModifiers, read};
 use crossterm::execute;
 use crossterm::terminal::{Clear, ClearType, disable_raw_mode, enable_raw_mode};
+use std::collections::HashMap;
 use std::io::{self, Write};
+use std::path::PathBuf;
 use std::{char, env};
 struct RawModeGuard;
 
@@ -80,7 +82,7 @@ fn lcp(matches: &[String]) -> String {
     common_prefix
 }
 
-pub fn get_user_input() -> io::Result<String> {
+pub fn get_user_input(completions: &HashMap<String, PathBuf>) -> io::Result<String> {
     let _guard = RawModeGuard::new()?;
     let mut input = String::new();
     let mut stdout = io::stdout();
@@ -125,6 +127,16 @@ pub fn get_user_input() -> io::Result<String> {
                     if input.chars().all(char::is_whitespace) {
                         input.push('\t');
                         write!(stdout, "{input}")?;
+                    } else if let Some((program, _)) = input.split_once(" ")
+                        && completions.contains_key(program)
+                    {
+                        let script = completions.get(program).unwrap();
+                        if check_permission(script) {
+                            let result = completion(script)?;
+                            write!(stdout, "{result} ")?;
+                            input.push_str(&result);
+                            input.push(' ');
+                        }
                     } else {
                         let mut matches = autocomplete(&input);
 

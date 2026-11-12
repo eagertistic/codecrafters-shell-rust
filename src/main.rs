@@ -50,7 +50,7 @@ fn run_command(command: Vec<String>, completions: &mut HashMap<String, PathBuf>)
 fn main() -> ExitCode {
     let mut completions: HashMap<String, PathBuf> = HashMap::new();
     loop {
-        let user_input = get_user_input();
+        let user_input = get_user_input(&completions);
         let command = parse_input(user_input.unwrap()).expect("Parsing expect:");
         if !run_command(command, &mut completions) {
             return ExitCode::from(0);

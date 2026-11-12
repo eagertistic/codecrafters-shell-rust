@@ -1,6 +1,7 @@
 use std::ffi::OsString;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
+use std::process::Command;
 use std::{env, io};
 
 // This function checks if the file has execute permissions.
@@ -53,4 +54,11 @@ pub fn find_target_files(input_slice: &str) -> io::Result<Vec<String>> {
         }
     }
     Ok(matches)
+}
+
+pub fn completion(program: &PathBuf) -> io::Result<String> {
+    let mut command = Command::new(program);
+    let output_u8 = command.output()?.stdout;
+    let output = String::from_utf8(output_u8).expect("The bytes should be valid");
+    Ok(output.trim_end_matches(['\r', '\n']).to_string())
 }
