@@ -57,9 +57,17 @@ pub fn find_target_files(input_slice: &str) -> io::Result<Vec<String>> {
     Ok(matches)
 }
 
-pub fn completion(program: &PathBuf, args: [&str; 3]) -> io::Result<String> {
+pub fn completion(
+    program: &PathBuf,
+    args: [&str; 3],
+    input_line: &String,
+    pos: usize,
+) -> io::Result<String> {
     let mut command = Command::new(program);
     command.args(args);
+    // This sets COMP_LINE and COMP_POINT Environment Variables
+    command.env("COMP_LINE", input_line);
+    command.env("COMP_POINT", pos.to_string());
     let output_u8 = command.output()?.stdout;
     let mut output = String::from_utf8(output_u8).unwrap();
     if output.is_empty() {

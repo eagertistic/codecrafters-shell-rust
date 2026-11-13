@@ -134,7 +134,7 @@ pub fn get_user_input(completions: &HashMap<String, PathBuf>) -> io::Result<Stri
                         let (previous, current) = rest.split_once(" ").unwrap_or((program, rest));
                         let args = [program, current, previous];
                         if check_permission(script) {
-                            let result = completion(script, args)?;
+                            let result = completion(script, args, &input, input.len())?;
                             if let Some(suffix) = result.strip_prefix(current) {
                                 write!(stdout, "{suffix}")?;
                                 input.push_str(suffix);
