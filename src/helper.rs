@@ -1,4 +1,3 @@
-use io::Write;
 use std::ffi::OsString;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
@@ -60,21 +59,24 @@ pub fn find_target_files(input_slice: &str) -> io::Result<Vec<String>> {
 pub fn completion(
     program: &PathBuf,
     args: [&str; 3],
-    input_line: &String,
+    input_line: &str,
     pos: usize,
-) -> io::Result<String> {
+) -> io::Result<Vec<String>> {
+    let mut matches = Vec::new();
     let mut command = Command::new(program);
     command.args(args);
     // This sets COMP_LINE and COMP_POINT Environment Variables
     command.env("COMP_LINE", input_line);
     command.env("COMP_POINT", pos.to_string());
-    let output_u8 = command.output()?.stdout;
-    let mut output = String::from_utf8(output_u8).unwrap();
-    if output.is_empty() {
-        write!(std::io::stdout(), "\x07")?;
-        return Ok("".to_string());
+    let outputs_u8 = command.output()?.stdout;
+    let output = String::from_utf8(outputs_u8).unwrap();
+
+    let output_iter = output.split_whitespace();
+
+    for line in output_iter {
+        let mut line = line.to_string();
+        line.push(' ');
+        matches.push(line);
     }
-    output = output.trim_end_matches(['\r', '\n']).to_string();
-    output.push(' ');
-    Ok(output)
+    Ok(matches)
 }

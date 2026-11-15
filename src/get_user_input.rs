@@ -23,11 +23,22 @@ impl Drop for RawModeGuard {
     }
 }
 
-fn autocomplete(input: &str) -> Vec<String> {
+fn autocomplete(input: &str, completions: &HashMap<String, PathBuf>) -> Vec<String> {
     let mut matches: Vec<String> = Vec::new();
 
+    if let Some((program, rest)) = input.split_once(" ")
+        && completions.contains_key(program)
+    {
+        let script = completions.get(program).unwrap();
+        let (previous, current) = rest.split_once(" ").unwrap_or((program, rest));
+        let args = [program, current, previous];
+
+        if check_permission(script) {
+            let result = completion(script, args, input, input.len()).unwrap();
+            matches.extend(result);
+        }
     // Because split_once returns None if there's no matched delimiter
-    if let Some((_, rest)) = input.rsplit_once(' ') {
+    } else if let Some((_, rest)) = input.rsplit_once(' ') {
         matches.extend(
             find_target_files(rest).expect("Should be able to find files under target dir"),
         );
@@ -39,6 +50,7 @@ fn autocomplete(input: &str) -> Vec<String> {
                 matches.push(completion);
             }
         }
+
         if let Some(paths) = env::var_os("PATH") {
             for path in env::split_paths(&paths) {
                 if let Ok(entrys) = std::fs::read_dir(path) {
@@ -127,21 +139,8 @@ pub fn get_user_input(completions: &HashMap<String, PathBuf>) -> io::Result<Stri
                     if input.chars().all(char::is_whitespace) {
                         input.push('\t');
                         write!(stdout, "{input}")?;
-                    } else if let Some((program, rest)) = input.split_once(" ")
-                        && completions.contains_key(program)
-                    {
-                        let script = completions.get(program).unwrap();
-                        let (previous, current) = rest.split_once(" ").unwrap_or((program, rest));
-                        let args = [program, current, previous];
-                        if check_permission(script) {
-                            let result = completion(script, args, &input, input.len())?;
-                            if let Some(suffix) = result.strip_prefix(current) {
-                                write!(stdout, "{suffix}")?;
-                                input.push_str(suffix);
-                            }
-                        }
                     } else {
-                        let mut matches = autocomplete(&input);
+                        let mut matches = autocomplete(&input, completions);
 
                         match matches.len() {
                             // Rings the bell regardless of tab pressed
