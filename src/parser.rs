@@ -14,6 +14,7 @@ pub struct Redirect {
 // This struct is for complete
 pub enum CompleteAction {
     Register { target: String, script: PathBuf },
+    Remove {target: String},
     Error,
     Access { target: String },
 }
@@ -187,6 +188,7 @@ pub fn parse_command(command: Vec<String>) -> UserCommand {
                 [target] => CompleteAction::Access {
                     target: target.to_string(),
                 },
+                ["-r", target] => CompleteAction::Remove { target: target.to_string() },
                 _ => CompleteAction::Error,
             };
 
@@ -310,4 +312,4 @@ mod test {
             ["echo", r"hello\world"]
         );
     }
-}
+ }

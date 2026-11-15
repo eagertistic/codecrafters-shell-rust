@@ -115,5 +115,8 @@ pub fn complete_command(completer: CompleteAction, completions: &mut HashMap<Str
             }
         }
         CompleteAction::Error => {}
+        CompleteAction::Remove { target } => {
+            completions.remove(&target);
+        }
     }
 }
