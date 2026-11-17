@@ -14,7 +14,7 @@ pub struct Redirect {
 // This struct is for complete
 pub enum CompleteAction {
     Register { target: String, script: PathBuf },
-    Remove {target: String},
+    Remove { target: String },
     Error,
     Access { target: String },
 }
@@ -26,6 +26,7 @@ pub enum BuiltinCommand {
     Print,
     Move(Box<PathBuf>),
     Complete(CompleteAction),
+    Job,
 }
 #[derive(PartialEq)]
 pub enum SpecialCharacter {
@@ -79,24 +80,20 @@ pub fn parse_input(input: String) -> Result<Vec<String>, &'static str> {
         match (&current_state, c) {
             // This handles the opening single quote
             (SpecialCharacter::Normal, '\'') => {
-                // DEBUG! SHOULD DELETE LATER! println!("enters the opening single quote!");
                 current_state = SpecialCharacter::SingleQuote;
                 started = true;
             }
             // This handles the closing single quote
             (SpecialCharacter::SingleQuote, '\'') => {
-                // DEBUG! SHOULD DELETE LATER! println!("time to close the single quote!");
                 current_state = SpecialCharacter::Normal;
             }
             // This handles the opening double quote
             (SpecialCharacter::Normal, '"') => {
-                // DEBUG! SHOULD DELETE LATER! println!("time to enter the double quote!");
                 current_state = SpecialCharacter::DoubleQuote;
                 started = true;
             }
             // This handles the closing double quote
             (SpecialCharacter::DoubleQuote, '"') => {
-                // DEBUG! SHOULD DELETE LATER! println!("time to enter the closing quote!");
                 current_state = SpecialCharacter::Normal;
             }
             // This handles the backslash
@@ -125,7 +122,6 @@ pub fn parse_input(input: String) -> Result<Vec<String>, &'static str> {
                 }
             }
             _ => {
-                // DEBUG! SHOULD DELETE LATER! println!("This char is getting pushed {}", c);
                 chunk.push(c);
                 started = true;
             }
@@ -147,9 +143,20 @@ pub fn parse_input(input: String) -> Result<Vec<String>, &'static str> {
 // Parse the first keyword to check if it is a command
 pub fn parse_command(command: Vec<String>) -> UserCommand {
     let mut input = command.iter().map(String::as_str);
+
+    // Because the any() consume the elements
     let has_redirector = command
         .iter()
         .any(|c| matches!(c.as_str(), ">" | "1>" | "2>" | ">>" | "1>>" | "2>>"));
+
+    let last_element = command.iter().last();
+
+    if let Some(last_element) = last_element
+        && last_element == "&"
+    {
+        println!("enter the background!");
+        return Builtin(Job);
+    }
 
     if has_redirector {
         return Redirection(parse_redirection(command).expect("Parse expect"));
@@ -188,12 +195,15 @@ pub fn parse_command(command: Vec<String>) -> UserCommand {
                 [target] => CompleteAction::Access {
                     target: target.to_string(),
                 },
-                ["-r", target] => CompleteAction::Remove { target: target.to_string() },
+                ["-r", target] => CompleteAction::Remove {
+                    target: target.to_string(),
+                },
                 _ => CompleteAction::Error,
             };
 
             Builtin(Complete(completer))
         }
+        Some("jobs") => Builtin(Job),
         _ => Unknown(command),
     }
 }
@@ -312,4 +322,4 @@ mod test {
             ["echo", r"hello\world"]
         );
     }
- }
+}
