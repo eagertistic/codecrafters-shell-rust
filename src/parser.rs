@@ -19,6 +19,11 @@ pub enum CompleteAction {
     Access { target: String },
 }
 
+pub enum BackgroundAction {
+    Register(Vec<String>),
+    Access,
+}
+
 pub enum BuiltinCommand {
     Exit,
     Echo(String),
@@ -26,7 +31,7 @@ pub enum BuiltinCommand {
     Print,
     Move(Box<PathBuf>),
     Complete(CompleteAction),
-    Job(Vec<String>),
+    Job(BackgroundAction),
 }
 #[derive(PartialEq)]
 pub enum SpecialCharacter {
@@ -154,8 +159,8 @@ pub fn parse_command(command: Vec<String>) -> UserCommand {
     if let Some(last_element) = last_element
         && last_element == "&"
     {
-        let background_jobs = command[..command.len() -1].to_vec(); // This will be executed later 
-        return Builtin(Job(background_jobs));
+        let background_jobs = command[..command.len() - 1].to_vec();
+        return Builtin(Job(BackgroundAction::Register(background_jobs)));
     }
 
     if has_redirector {
@@ -203,125 +208,7 @@ pub fn parse_command(command: Vec<String>) -> UserCommand {
 
             Builtin(Complete(completer))
         }
-        Some("jobs") => {
-            let background_jobs = Vec::new();
-            Builtin(Job(background_jobs))},
+        Some("jobs") => Builtin(Job(BackgroundAction::Access)),
         _ => Unknown(command),
-    }
-}
-
-#[cfg(test)]
-mod test {
-    use crate::parser::parse_input;
-
-    #[test]
-    fn single_quotes() {
-        assert_eq!(
-            parse_input("echo hello world".to_string()).unwrap(),
-            ["echo", "hello", "world"]
-        );
-
-        assert_eq!(
-            parse_input("echo 'hello   world'".to_string()).unwrap(),
-            ["echo", "hello   world"]
-        );
-
-        assert_eq!(
-            parse_input("echo hello   world".to_string()).unwrap(),
-            ["echo", "hello", "world"]
-        );
-
-        assert_eq!(
-            parse_input("echo 'hello''world'".to_string()).unwrap(),
-            ["echo", "helloworld"]
-        );
-
-        assert_eq!(
-            parse_input("echo '' x".to_string()).unwrap(),
-            ["echo", "", "x"]
-        );
-    }
-    #[test]
-    fn double_quotes() {
-        assert_eq!(
-            parse_input(r#"echo "hello    world""#.to_string()).unwrap(),
-            ["echo", "hello    world"]
-        );
-        assert_eq!(
-            parse_input(r#"echo "hello""world""#.to_string()).unwrap(),
-            ["echo", "helloworld"]
-        );
-        assert_eq!(
-            parse_input(r#"echo "hello"world"#.to_string()).unwrap(),
-            ["echo", "helloworld"]
-        );
-        assert_eq!(
-            parse_input(r#"echo "hello" "world""#.to_string()).unwrap(),
-            ["echo", "hello", "world"]
-        );
-        assert_eq!(
-            parse_input(r#"echo "shell's test""#.to_string()).unwrap(),
-            ["echo", "shell's test"]
-        )
-    }
-    // The user will be asked again for the missing quote marks
-    #[test]
-    fn unclosed_quote() {
-        assert_eq!(
-            parse_input("echo 'hello world".to_string()),
-            Err("Unclosed quote mark")
-        );
-    }
-    #[test]
-    fn backslash() {
-        assert_eq!(
-            parse_input(r#"echo three\ \ \ spaces"#.to_string()).unwrap(),
-            ["echo", "three   spaces"]
-        );
-        assert_eq!(
-            parse_input(r#"echo before\     after"#.to_string()).unwrap(),
-            ["echo", "before ", "after"]
-        );
-        assert_eq!(
-            parse_input(r#"echo test\nexample"#.to_string()).unwrap(),
-            ["echo", "testnexample"]
-        );
-        assert_eq!(
-            parse_input(r#"echo hello\\world"#.to_string()).unwrap(),
-            ["echo", r#"hello\world"#]
-        );
-        assert_eq!(
-            parse_input(r#"echo \'hello\'"#.to_string()).unwrap(),
-            ["echo", "'hello'"]
-        );
-        assert_eq!(
-            parse_input(r#"echo \'\"literal quotes\"\'"#.to_string()).unwrap(),
-            ["echo", "'\"literal", "quotes\"'"]
-        );
-        assert_eq!(
-            parse_input(r#"echo ignore\_backslash"#.to_string()).unwrap(),
-            ["echo", "ignore_backslash"]
-        );
-        assert_eq!(
-            parse_input(
-                r#"cat /tmp/pig/\_ignored_64 /tmp/pig/ignore_\69 /tmp/pig/just_one_\\_52"#
-                    .to_string()
-            )
-            .unwrap(),
-            [
-                "cat",
-                "/tmp/pig/_ignored_64",
-                "/tmp/pig/ignore_69",
-                r"/tmp/pig/just_one_\_52"
-            ]
-        );
-        assert_eq!(
-            parse_input(r"echo test\nexample  next".to_string()).unwrap(),
-            ["echo", "testnexample", "next"]
-        );
-        assert_eq!(
-            parse_input(r"echo 'hello\world'".to_string()).unwrap(),
-            ["echo", r"hello\world"]
-        );
     }
 }

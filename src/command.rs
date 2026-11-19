@@ -1,5 +1,5 @@
-use crate::helper::*;
-use crate::parser::CompleteAction;
+use crate::parser::{BackgroundAction, CompleteAction};
+use crate::{BackgroundJobs, helper::*};
 use std::collections::HashMap;
 use std::env;
 use std::fs::{File, OpenOptions};
@@ -121,29 +121,47 @@ pub fn complete_command(completer: CompleteAction, completions: &mut HashMap<Str
     }
 }
 
-pub fn background_command(background_command: Vec<String>) {
-    let mut background_command_iter = background_command.iter();
-    let mut job_number = 0;
+pub fn background_command(action: BackgroundAction, jobs: &mut BackgroundJobs) {
+    match action {
+        BackgroundAction::Register(command) => {
+            let mut command_iter = command.iter();
 
-    let Some(executable) = background_command_iter.next() else {
-        return;
-    };
+            let mut job_number = 0;
 
-    let mut child = Command::new(executable)
-        .args(background_command_iter)
-        .spawn()
-        .expect("Should be able to run the program");
+            let Some(executable) = command_iter.next() else {
+                return;
+            };
 
-    let pid = child.id();
+            let mut child = Command::new(executable)
+                .args(command_iter)
+                .spawn()
+                .expect("Should be able to run the program");
 
-    match child.try_wait() {
-        Ok(Some(status)) => {
-            println!("exited with: {status}")
+            let pid = child.id();
+
+            match child.try_wait() {
+                Ok(Some(status)) if status.success() => {}
+                Ok(Some(status)) => {
+                    println!("exited with: {status}");
+                }
+                Ok(None) => {
+                    job_number += 1;
+                    println!("[{}] {}", job_number, pid);
+                    jobs.status.push_str("Running");
+                    jobs.command.push_str(&command.join(" "));
+                }
+                Err(e) => {
+                    println!("error attempting to wait: {e}");
+                }
+            }
         }
-        Ok(None) => {
-            job_number += 1;
-            println!("[{}] {}", job_number, pid)
+        BackgroundAction::Access => {
+            let command = &jobs.command;
+            let status = &jobs.status;
+
+            if !status.is_empty() {
+                println!("[1]+  {status}                 {command}")
+            }
         }
-        Err(e) => println!("error attempting to wait: {e}"),
     }
 }

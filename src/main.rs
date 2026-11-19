@@ -11,7 +11,24 @@ use command::*;
 use get_user_input::get_user_input;
 use parser::{BuiltinCommand::*, UserCommand::*, *};
 
-fn run_command(command: Vec<String>, completions: &mut HashMap<String, PathBuf>) -> bool {
+
+pub struct BackgroundJobs {
+    command: String,
+    status: String,
+}
+
+
+impl BackgroundJobs {
+    fn new() -> Self {
+        Self { 
+            command: String::new(),
+            status: String::new(),
+         }
+    }
+}
+
+
+fn run_command(command: Vec<String>, completions: &mut HashMap<String, PathBuf>, background_jobs: &mut BackgroundJobs) -> bool {
     let user_command = parse_command(command);
     match user_command {
         Builtin(Exit) => return false,
@@ -43,9 +60,8 @@ fn run_command(command: Vec<String>, completions: &mut HashMap<String, PathBuf>)
         Builtin(Complete(completer)) => {
             complete_command(completer, completions);
         }
-        Builtin(Job(tokens)) => {
-            background_command(tokens)
-            // TODO
+        Builtin(Job(action)) => {
+            background_command(action, background_jobs);
         }
     }
     true
@@ -53,10 +69,11 @@ fn run_command(command: Vec<String>, completions: &mut HashMap<String, PathBuf>)
 
 fn main() -> ExitCode {
     let mut completions: HashMap<String, PathBuf> = HashMap::new();
+    let mut background_jobs = BackgroundJobs::new();
     loop {
         let user_input = get_user_input(&completions);
         let command = parse_input(user_input.unwrap()).expect("Parsing expect:");
-        if !run_command(command, &mut completions) {
+        if !run_command(command, &mut completions, &mut background_jobs) {
             return ExitCode::from(0);
         };
     }
