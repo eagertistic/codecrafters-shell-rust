@@ -7,7 +7,7 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-pub const BUILTINS: [&str; 7] = ["exit", "echo", "type", "pwd", "cd", "complete","jobs"];
+pub const BUILTINS: [&str; 7] = ["exit", "echo", "type", "pwd", "cd", "complete", "jobs"];
 
 // This function implement logic for type Direction
 pub fn redirect_command(buffer: Vec<String>, targets: Vec<String>, orders: Vec<String>) {
@@ -118,5 +118,32 @@ pub fn complete_command(completer: CompleteAction, completions: &mut HashMap<Str
         CompleteAction::Remove { target } => {
             completions.remove(&target);
         }
+    }
+}
+
+pub fn background_command(background_command: Vec<String>) {
+    let mut background_command_iter = background_command.iter();
+    let mut job_number = 0;
+
+    let Some(executable) = background_command_iter.next() else {
+        return;
+    };
+
+    let mut child = Command::new(executable)
+        .args(background_command_iter)
+        .spawn()
+        .expect("Should be able to run the program");
+
+    let pid = child.id();
+
+    match child.try_wait() {
+        Ok(Some(status)) => {
+            println!("exited with: {status}")
+        }
+        Ok(None) => {
+            job_number += 1;
+            println!("[{}] {}", job_number, pid)
+        }
+        Err(e) => println!("error attempting to wait: {e}"),
     }
 }

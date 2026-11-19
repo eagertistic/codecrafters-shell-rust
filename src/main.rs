@@ -43,7 +43,8 @@ fn run_command(command: Vec<String>, completions: &mut HashMap<String, PathBuf>)
         Builtin(Complete(completer)) => {
             complete_command(completer, completions);
         }
-        Builtin(Job) => {
+        Builtin(Job(tokens)) => {
+            background_command(tokens)
             // TODO
         }
     }

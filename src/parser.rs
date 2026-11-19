@@ -26,7 +26,7 @@ pub enum BuiltinCommand {
     Print,
     Move(Box<PathBuf>),
     Complete(CompleteAction),
-    Job,
+    Job(Vec<String>),
 }
 #[derive(PartialEq)]
 pub enum SpecialCharacter {
@@ -154,8 +154,8 @@ pub fn parse_command(command: Vec<String>) -> UserCommand {
     if let Some(last_element) = last_element
         && last_element == "&"
     {
-        println!("enter the background!");
-        return Builtin(Job);
+        let background_jobs = command[..command.len() -1].to_vec(); // This will be executed later 
+        return Builtin(Job(background_jobs));
     }
 
     if has_redirector {
@@ -203,7 +203,9 @@ pub fn parse_command(command: Vec<String>) -> UserCommand {
 
             Builtin(Complete(completer))
         }
-        Some("jobs") => Builtin(Job),
+        Some("jobs") => {
+            let background_jobs = Vec::new();
+            Builtin(Job(background_jobs))},
         _ => Unknown(command),
     }
 }
