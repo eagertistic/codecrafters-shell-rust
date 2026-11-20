@@ -1,6 +1,6 @@
 use crate::parser::{BackgroundAction, CompleteAction};
-use crate::{BackgroundJobs, helper::*};
-use std::collections::HashMap;
+use crate::{BackgroundJob, helper::*};
+use std::collections::{BTreeMap, HashMap};
 use std::env;
 use std::fs::{File, OpenOptions};
 use std::io::{self, Write};
@@ -121,12 +121,12 @@ pub fn complete_command(completer: CompleteAction, completions: &mut HashMap<Str
     }
 }
 
-pub fn background_command(action: BackgroundAction, jobs: &mut BackgroundJobs) {
+pub fn background_command(action: BackgroundAction, jobs: &mut BTreeMap<u32, BackgroundJob>) {
     match action {
         BackgroundAction::Register(command) => {
             let mut command_iter = command.iter();
 
-            let mut job_number = 0;
+            let mut job = BackgroundJob::new();
 
             let Some(executable) = command_iter.next() else {
                 return;
@@ -145,10 +145,11 @@ pub fn background_command(action: BackgroundAction, jobs: &mut BackgroundJobs) {
                     println!("exited with: {status}");
                 }
                 Ok(None) => {
-                    job_number += 1;
-                    println!("[{}] {}", job_number, pid);
-                    jobs.status.push_str("Running");
-                    jobs.command.push_str(&command.join(" "));
+                    let job_id = jobs.keys().next_back().copied().unwrap_or(0) + 1;
+                    println!("[{}] {}", job_id, pid);
+                    job.status.push_str("Running");
+                    job.command.push_str(&command.join(" "));
+                    jobs.insert(job_id, job);
                 }
                 Err(e) => {
                     println!("error attempting to wait: {e}");
@@ -156,11 +157,20 @@ pub fn background_command(action: BackgroundAction, jobs: &mut BackgroundJobs) {
             }
         }
         BackgroundAction::Access => {
-            let command = &jobs.command;
-            let status = &jobs.status;
+            let mut keys = jobs.keys().rev();
 
-            if !status.is_empty() {
-                println!("[1]+  {status}                 {command}")
+            let most_recent = keys.next();
+            let second_most_recent = keys.next();
+
+            for (job_id, job) in jobs.iter() {
+                let marker = if Some(job_id) == most_recent {
+                    "+"
+                } else if Some(job_id) == second_most_recent {
+                    "-"
+                } else {
+                    " "
+                };
+                println!("[{job_id}]{marker}  {}  {}", job.status, job.command);
             }
         }
     }

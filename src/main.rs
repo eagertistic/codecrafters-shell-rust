@@ -1,5 +1,6 @@
 use std::env;
 use std::process::ExitCode;
+use std::collections::BTreeMap;
 use std::{collections::HashMap, path::PathBuf};
 
 mod command;
@@ -12,13 +13,14 @@ use get_user_input::get_user_input;
 use parser::{BuiltinCommand::*, UserCommand::*, *};
 
 
-pub struct BackgroundJobs {
+pub struct BackgroundJob {
     command: String,
     status: String,
+
 }
 
 
-impl BackgroundJobs {
+impl BackgroundJob {
     fn new() -> Self {
         Self { 
             command: String::new(),
@@ -28,7 +30,7 @@ impl BackgroundJobs {
 }
 
 
-fn run_command(command: Vec<String>, completions: &mut HashMap<String, PathBuf>, background_jobs: &mut BackgroundJobs) -> bool {
+fn run_command(command: Vec<String>, completions: &mut HashMap<String, PathBuf>, background_jobs: &mut BTreeMap<u32,BackgroundJob>) -> bool {
     let user_command = parse_command(command);
     match user_command {
         Builtin(Exit) => return false,
@@ -69,7 +71,7 @@ fn run_command(command: Vec<String>, completions: &mut HashMap<String, PathBuf>,
 
 fn main() -> ExitCode {
     let mut completions: HashMap<String, PathBuf> = HashMap::new();
-    let mut background_jobs = BackgroundJobs::new();
+    let mut background_jobs: BTreeMap<u32,BackgroundJob> = BTreeMap::new();
     loop {
         let user_input = get_user_input(&completions);
         let command = parse_input(user_input.unwrap()).expect("Parsing expect:");
