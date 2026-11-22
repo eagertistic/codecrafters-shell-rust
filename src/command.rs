@@ -126,37 +126,45 @@ pub fn background_command(action: BackgroundAction, jobs: &mut BTreeMap<u32, Bac
         BackgroundAction::Register(command) => {
             let mut command_iter = command.iter();
 
-            let mut job = BackgroundJob::new();
-
             let Some(executable) = command_iter.next() else {
                 return;
             };
 
-            let mut child = Command::new(executable)
+            let child = Command::new(executable)
                 .args(command_iter)
                 .spawn()
                 .expect("Should be able to run the program");
 
             let pid = child.id();
-
-            match child.try_wait() {
-                Ok(Some(status)) if status.success() => {}
-                Ok(Some(status)) => {
-                    println!("exited with: {status}");
-                }
-                Ok(None) => {
-                    let job_id = jobs.keys().next_back().copied().unwrap_or(0) + 1;
-                    println!("[{}] {}", job_id, pid);
-                    job.status.push_str("Running");
-                    job.command.push_str(&command.join(" "));
-                    jobs.insert(job_id, job);
-                }
-                Err(e) => {
-                    println!("error attempting to wait: {e}");
+            let job_id = jobs.keys().next_back().copied().unwrap_or(0) + 1;
+            let background_job = BackgroundJob {
+                command: command.join(" "),
+                status: "".to_string(),
+                child,
+            };
+            jobs.insert(job_id, background_job);
+            for job in jobs.values_mut() {
+                match job.child.try_wait() {
+                    Ok(Some(_)) => job.status = "Done".to_string(),
+                    Ok(None) => job.status = "Running".to_string(),
+                    Err(e) => {
+                        eprintln!("error attempting to wait: {e}");
+                    }
                 }
             }
+            println!("[{job_id}] {pid}");
         }
         BackgroundAction::Access => {
+            // update the child processes when user types in jobs 
+            for job in jobs.values_mut() {
+                match job.child.try_wait() {
+                    Ok(Some(_)) => job.status = "Done".to_string(),
+                    Ok(None) => job.status = "Running".to_string(),
+                    Err(e) => {
+                        eprintln!("error attempting to wait: {e}");
+                    }
+                };
+            }
             let mut keys = jobs.keys().rev();
 
             let most_recent = keys.next();
@@ -172,6 +180,8 @@ pub fn background_command(action: BackgroundAction, jobs: &mut BTreeMap<u32, Bac
                 };
                 println!("[{job_id}]{marker}  {}  {}", job.status, job.command);
             }
+            // The second time when the user types in jobs the finished jobs will be removed 
+            jobs.retain(|_job_id, job| job.status != "Done");
         }
     }
 }

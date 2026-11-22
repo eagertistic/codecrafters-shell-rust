@@ -1,5 +1,5 @@
 use std::env;
-use std::process::ExitCode;
+use std::process::{Child, ExitCode};
 use std::collections::BTreeMap;
 use std::{collections::HashMap, path::PathBuf};
 
@@ -16,19 +16,8 @@ use parser::{BuiltinCommand::*, UserCommand::*, *};
 pub struct BackgroundJob {
     command: String,
     status: String,
-
+    child: Child,
 }
-
-
-impl BackgroundJob {
-    fn new() -> Self {
-        Self { 
-            command: String::new(),
-            status: String::new(),
-         }
-    }
-}
-
 
 fn run_command(command: Vec<String>, completions: &mut HashMap<String, PathBuf>, background_jobs: &mut BTreeMap<u32,BackgroundJob>) -> bool {
     let user_command = parse_command(command);
