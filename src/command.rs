@@ -155,7 +155,7 @@ pub fn background_command(action: BackgroundAction, jobs: &mut BTreeMap<u32, Bac
             println!("[{job_id}] {pid}");
         }
         BackgroundAction::Access => {
-            // update the child processes when user types in jobs 
+            // update the child processes when user types in jobs
             for job in jobs.values_mut() {
                 match job.child.try_wait() {
                     Ok(Some(_)) => job.status = "Done".to_string(),
@@ -180,7 +180,7 @@ pub fn background_command(action: BackgroundAction, jobs: &mut BTreeMap<u32, Bac
                 };
                 println!("[{job_id}]{marker}  {}  {}", job.status, job.command);
             }
-            // The second time when the user types in jobs the finished jobs will be removed 
+            // The second time when the user types in jobs the finished jobs will be removed
             jobs.retain(|_job_id, job| job.status != "Done");
         }
     }
