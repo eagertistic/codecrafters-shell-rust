@@ -53,7 +53,7 @@ use BuiltinCommand::*;
 use UserCommand::*;
 
 // Initial parsing of the user input
-pub fn parse_input(input: String) -> Result<Vec<String>, &'static str> {
+pub fn parse_input(input: &str) -> Result<Vec<String>, &'static str> {
     let mut input_iter = input.chars().peekable();
     let mut tokens = Vec::new();
     let mut chunk = String::new();

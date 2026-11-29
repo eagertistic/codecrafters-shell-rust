@@ -1,5 +1,5 @@
 use crate::parser::{BackgroundAction, CompleteAction, Subcommand};
-use crate::{BackgroundJob, helper::*};
+use crate::{BackgroundJob, helper::*, run_command};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::env;
 use std::fs::{File, OpenOptions};
@@ -192,6 +192,7 @@ pub fn pipeline_command(subcommands: &mut BTreeSet<Subcommand>) {
     let first = subcommands_iter
         .next()
         .expect("The Btreeset shouldn't be empty");
+
     let mut first_command = Command::new(&first.program)
         .args(&first.args)
         .stdout(Stdio::piped())
@@ -206,15 +207,26 @@ pub fn pipeline_command(subcommands: &mut BTreeSet<Subcommand>) {
         .next()
         .expect("There should be a child process on the right hand side of the pipe");
 
-    let child1_command = Command::new(&child1.program)
-        .args(&child1.args)
-        .stdin(first_command_out)
-        .spawn()
-        .unwrap();
-
-    child1_command.wait_with_output().unwrap();
+    if BUILTINS.contains(&&child1.program[..]) {
+        let program = child1.program.to_owned();
+        let args = child1.args.join(" ");
+        let command = program + " " + &args;
+        let command_vec: Vec<String> = command.split_whitespace().map(String::from).collect();
+        let mut completions = HashMap::new();
+        let mut background_jobs = BTreeMap::new();
+        run_command(command_vec, &mut completions, &mut background_jobs);
+    } else {
+        let mut child1_command = Command::new(&child1.program)
+            .args(&child1.args)
+            .stdin(first_command_out)
+            .spawn()
+            .unwrap();
+        child1_command.wait().unwrap();
+        first_command
+            .wait()
+            .expect("The first process failed to wait");
+    }
     first_command
         .wait()
         .expect("The first process failed to wait");
-
 }

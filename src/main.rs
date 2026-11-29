@@ -71,7 +71,7 @@ fn main() -> ExitCode {
         update_background_jobs(&mut background_jobs);
         background_jobs.retain(|_job_id, job| job.status != "Done");
         let user_input = get_user_input(&completions);
-        let command = parse_input(user_input.unwrap()).expect("Parsing expect:");
+        let command = parse_input(&user_input.unwrap()).expect("Parsing expect:");
         if !run_command(command, &mut completions, &mut background_jobs) {
             return ExitCode::from(0);
         };
