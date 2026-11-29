@@ -59,7 +59,7 @@ fn run_command(
         Builtin(Job(action)) => {
             background_command(action, background_jobs);
         }
-        Pipeline(mut subcommands) => pipeline_command(&mut subcommands),
+        Pipeline(subcommands) => pipeline_command(&subcommands),
     }
     true
 }

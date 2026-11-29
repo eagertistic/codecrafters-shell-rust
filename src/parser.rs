@@ -1,10 +1,9 @@
-use std::collections::BTreeSet;
 use std::{path::PathBuf, str::FromStr};
 pub enum UserCommand {
     Builtin(BuiltinCommand),
     Unknown(Vec<String>),
     Redirection(Redirect),
-    Pipeline(BTreeSet<Subcommand>),
+    Pipeline(Vec<Subcommand>),
 }
 
 pub struct Redirect {
@@ -227,8 +226,8 @@ pub fn parse_redirection(argument: Vec<String>) -> Result<Redirect, &'static str
 }
 
 // This parse command that has pipe symbol |
-pub fn parse_pipe(argument: Vec<String>) -> BTreeSet<Subcommand> {
-    let mut subcommands: BTreeSet<Subcommand> = BTreeSet::new();
+pub fn parse_pipe(argument: Vec<String>) -> Vec<Subcommand> {
+    let mut subcommands: Vec<Subcommand> = Vec::new();
     // TODO go check if there anyway to make it concise
     let argument_iter = argument.split(|c| c == "|");
     for slice in argument_iter {
@@ -236,13 +235,13 @@ pub fn parse_pipe(argument: Vec<String>) -> BTreeSet<Subcommand> {
         let args = slice[1..].to_vec();
         if !args.is_empty() {
             let subcommand = Subcommand { program, args };
-            subcommands.insert(subcommand);
+            subcommands.push(subcommand);
         } else {
             let subcommand = Subcommand {
                 program,
                 args: vec![],
             };
-            subcommands.insert(subcommand);
+            subcommands.push(subcommand);
         }
     }
     subcommands
