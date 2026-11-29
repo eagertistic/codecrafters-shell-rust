@@ -1,11 +1,11 @@
-use crate::parser::{BackgroundAction, CompleteAction};
+use crate::parser::{BackgroundAction, CompleteAction, Subcommand};
 use crate::{BackgroundJob, helper::*};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::env;
 use std::fs::{File, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
 
 pub const BUILTINS: [&str; 7] = ["exit", "echo", "type", "pwd", "cd", "complete", "jobs"];
 
@@ -184,4 +184,37 @@ pub fn background_command(action: BackgroundAction, jobs: &mut BTreeMap<u32, Bac
             jobs.retain(|_job_id, job| job.status != "Done");
         }
     }
+}
+
+pub fn pipeline_command(subcommands: &mut BTreeSet<Subcommand>) {
+    let mut subcommands_iter = subcommands.iter();
+
+    let first = subcommands_iter
+        .next()
+        .expect("The Btreeset shouldn't be empty");
+    let mut first_command = Command::new(&first.program)
+        .args(&first.args)
+        .stdout(Stdio::piped())
+        .spawn()
+        .expect("Failed to spawn the process before the pipe");
+    let first_command_out = first_command
+        .stdout
+        .take()
+        .expect("Failed to capture standard output pipe from the process before the pipe");
+
+    let child1 = subcommands_iter
+        .next()
+        .expect("There should be a child process on the right hand side of the pipe");
+
+    let child1_command = Command::new(&child1.program)
+        .args(&child1.args)
+        .stdin(first_command_out)
+        .spawn()
+        .unwrap();
+
+    child1_command.wait_with_output().unwrap();
+    first_command
+        .wait()
+        .expect("The first process failed to wait");
+
 }

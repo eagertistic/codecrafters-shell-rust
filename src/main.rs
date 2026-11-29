@@ -12,6 +12,8 @@ use command::*;
 use get_user_input::get_user_input;
 use parser::{BuiltinCommand::*, UserCommand::*, *};
 
+use crate::helper::update_background_jobs;
+
 pub struct BackgroundJob {
     command: String,
     status: String,
@@ -57,6 +59,7 @@ fn run_command(
         Builtin(Job(action)) => {
             background_command(action, background_jobs);
         }
+        Pipeline(mut subcommands) => pipeline_command(&mut subcommands),
     }
     true
 }
@@ -65,12 +68,7 @@ fn main() -> ExitCode {
     let mut completions: HashMap<String, PathBuf> = HashMap::new();
     let mut background_jobs: BTreeMap<u32, BackgroundJob> = BTreeMap::new();
     loop {
-        for (job_id, job) in background_jobs.iter_mut() {
-            if let Ok(Some(_)) = job.child.try_wait() {
-                job.status = "Done".to_string();
-                println!("[{job_id}]+  {}  {}", job.status, job.command);
-            }
-        }
+        update_background_jobs(&mut background_jobs);
         background_jobs.retain(|_job_id, job| job.status != "Done");
         let user_input = get_user_input(&completions);
         let command = parse_input(user_input.unwrap()).expect("Parsing expect:");

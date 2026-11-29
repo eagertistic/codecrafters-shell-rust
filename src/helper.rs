@@ -1,8 +1,11 @@
+use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::{env, io};
+
+use crate::BackgroundJob;
 
 // This function checks if the file has execute permissions.
 pub fn check_permission(path: &Path) -> bool {
@@ -79,4 +82,14 @@ pub fn completion(
         matches.push(line);
     }
     Ok(matches)
+}
+
+pub fn update_background_jobs(background_jobs: &mut BTreeMap<u32, BackgroundJob>) {
+    for (job_id, job) in background_jobs.iter_mut() {
+        if let Ok(Some(_)) = job.child.try_wait() {
+            job.status = "Done".to_string();
+            println!("[{job_id}]+  {}  {}", job.status, job.command);
+        }
+    }
+    background_jobs.retain(|_job_id, job| job.status != "Done");
 }

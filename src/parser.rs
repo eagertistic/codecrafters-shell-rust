@@ -1,14 +1,23 @@
+use std::collections::BTreeSet;
 use std::{path::PathBuf, str::FromStr};
 pub enum UserCommand {
     Builtin(BuiltinCommand),
     Unknown(Vec<String>),
     Redirection(Redirect),
+    Pipeline(BTreeSet<Subcommand>),
 }
 
 pub struct Redirect {
     pub buffer: Vec<String>,
     pub targets: Vec<String>,
     pub orders: Vec<String>,
+}
+
+// This struct is for pipeline
+#[derive(PartialEq, Eq, PartialOrd, Ord)]
+pub struct Subcommand {
+    pub program: String,
+    pub args: Vec<String>,
 }
 
 // This struct is for complete
@@ -42,36 +51,6 @@ pub enum SpecialCharacter {
 
 use BuiltinCommand::*;
 use UserCommand::*;
-
-// This parse command that has seperator symbol >
-pub fn parse_redirection(argument: Vec<String>) -> Result<Redirect, &'static str> {
-    let mut argument_iter = argument.into_iter();
-    let mut buffer = Vec::new();
-    let mut targets = Vec::new();
-    let mut orders = Vec::new();
-
-    while let Some(chunk) = argument_iter.next() {
-        match chunk.as_str() {
-            ">" | "1>" | "2>" | ">>" | "1>>" | "2>>" => {
-                orders.push(chunk);
-                match argument_iter.next() {
-                    Some(target) => {
-                        targets.push(target);
-                    }
-                    None => return Err("Redirection Error! Please specify the target"),
-                }
-            }
-            _ => {
-                buffer.push(chunk);
-            }
-        }
-    }
-    Ok(Redirect {
-        buffer,
-        targets,
-        orders,
-    })
-}
 
 // Initial parsing of the user input
 pub fn parse_input(input: String) -> Result<Vec<String>, &'static str> {
@@ -154,6 +133,8 @@ pub fn parse_command(command: Vec<String>) -> UserCommand {
         .iter()
         .any(|c| matches!(c.as_str(), ">" | "1>" | "2>" | ">>" | "1>>" | "2>>"));
 
+    let has_pipe = command.iter().any(|c| c == "|");
+
     let last_element = command.iter().last();
 
     if let Some(last_element) = last_element
@@ -161,10 +142,12 @@ pub fn parse_command(command: Vec<String>) -> UserCommand {
     {
         let background_jobs = command[..command.len() - 1].to_vec();
         return Builtin(Job(BackgroundAction::Register(background_jobs)));
+    } else if has_redirector {
+        return Redirection(parse_redirection(command).expect("Parse expect"));
     }
 
-    if has_redirector {
-        return Redirection(parse_redirection(command).expect("Parse expect"));
+    if has_pipe {
+        return Pipeline(parse_pipe(command));
     }
 
     match input.next() {
@@ -211,4 +194,56 @@ pub fn parse_command(command: Vec<String>) -> UserCommand {
         Some("jobs") => Builtin(Job(BackgroundAction::Access)),
         _ => Unknown(command),
     }
+}
+
+// This parse command that has seperator symbol >
+pub fn parse_redirection(argument: Vec<String>) -> Result<Redirect, &'static str> {
+    let mut argument_iter = argument.into_iter();
+    let mut buffer = Vec::new();
+    let mut targets = Vec::new();
+    let mut orders = Vec::new();
+
+    while let Some(chunk) = argument_iter.next() {
+        match chunk.as_str() {
+            ">" | "1>" | "2>" | ">>" | "1>>" | "2>>" => {
+                orders.push(chunk);
+                match argument_iter.next() {
+                    Some(target) => {
+                        targets.push(target);
+                    }
+                    None => return Err("Redirection Error! Please specify the target"),
+                }
+            }
+            _ => {
+                buffer.push(chunk);
+            }
+        }
+    }
+    Ok(Redirect {
+        buffer,
+        targets,
+        orders,
+    })
+}
+
+// This parse command that has pipe symbol |
+pub fn parse_pipe(argument: Vec<String>) -> BTreeSet<Subcommand> {
+    let mut subcommands: BTreeSet<Subcommand> = BTreeSet::new();
+    // TODO go check if there anyway to make it concise
+    let argument_iter = argument.split(|c| c == "|");
+    for slice in argument_iter {
+        let program = slice[0].to_string();
+        let args = slice[1..].to_vec();
+        if !args.is_empty() {
+            let subcommand = Subcommand { program, args };
+            subcommands.insert(subcommand);
+        } else {
+            let subcommand = Subcommand {
+                program,
+                args: vec![],
+            };
+            subcommands.insert(subcommand);
+        }
+    }
+    subcommands
 }
