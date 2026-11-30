@@ -40,6 +40,7 @@ pub enum BuiltinCommand {
     Move(Box<PathBuf>),
     Complete(CompleteAction),
     Job(BackgroundAction),
+    History
 }
 #[derive(PartialEq)]
 pub enum SpecialCharacter {
@@ -191,6 +192,7 @@ pub fn parse_command(command: Vec<String>) -> UserCommand {
             Builtin(Complete(completer))
         }
         Some("jobs") => Builtin(Job(BackgroundAction::Access)),
+        Some("history") => Builtin(History),
         _ => Unknown(command),
     }
 }

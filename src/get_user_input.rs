@@ -4,7 +4,7 @@ use crossterm::cursor::{self, MoveToColumn};
 use crossterm::event::{Event, KeyCode, KeyEventKind, KeyModifiers, read};
 use crossterm::execute;
 use crossterm::terminal::{Clear, ClearType, disable_raw_mode, enable_raw_mode};
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::io::{self, Write};
 use std::path::PathBuf;
 use std::{char, env};
@@ -94,7 +94,10 @@ fn lcp(matches: &[String]) -> String {
     common_prefix
 }
 
-pub fn get_user_input(completions: &HashMap<String, PathBuf>) -> io::Result<String> {
+pub fn get_user_input(
+    completions: &HashMap<String, PathBuf>,
+    history: &mut VecDeque<String>,
+) -> io::Result<String> {
     let _guard = RawModeGuard::new()?;
     let mut input = String::new();
     let mut stdout = io::stdout();
@@ -118,7 +121,11 @@ pub fn get_user_input(completions: &HashMap<String, PathBuf>) -> io::Result<Stri
                 {
                     write!(stdout, "\r\n")?;
                     stdout.flush()?;
-                    return Ok(input.trim().to_string());
+                    let command = input.trim().to_string();
+                    if !command.is_empty() {
+                        history.push_back(input);
+                    }
+                    return Ok(command);
                 }
 
                 KeyCode::Char(c) => {

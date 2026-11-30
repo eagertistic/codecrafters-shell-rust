@@ -1,5 +1,5 @@
 use crate::parser::{BackgroundAction, CompleteAction, Subcommand};
-use crate::{BackgroundJob, helper::*, run_command};
+use crate::{BackgroundJob, ShellState, helper::*, run_command};
 use std::collections::{BTreeMap, HashMap};
 use std::env;
 use std::fs::{File, OpenOptions};
@@ -7,7 +7,9 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdout, Command, Stdio};
 
-pub const BUILTINS: [&str; 8] = ["exit", "echo", "type", "pwd", "cd", "complete", "jobs","history"];
+pub const BUILTINS: [&str; 8] = [
+    "exit", "echo", "type", "pwd", "cd", "complete", "jobs", "history",
+];
 
 // This function implement logic for type Direction
 pub fn redirect_command(buffer: Vec<String>, targets: Vec<String>, orders: Vec<String>) {
@@ -186,7 +188,7 @@ pub fn background_command(action: BackgroundAction, jobs: &mut BTreeMap<u32, Bac
     }
 }
 
-pub fn pipeline_command(subcommands: &[Subcommand]) {
+pub fn pipeline_command(subcommands: &[Subcommand], shellstate: &mut ShellState) {
     let mut subcommands_iter = subcommands.iter().peekable();
     let mut prev_output: Option<ChildStdout> = None;
     let mut children: Vec<Child> = Vec::new();
@@ -198,9 +200,7 @@ pub fn pipeline_command(subcommands: &[Subcommand]) {
             let mut command_vec = vec![subcommand.program.to_owned()];
             command_vec.extend(subcommand.args.to_owned());
 
-            let mut completions = HashMap::new();
-            let mut background_jobs = BTreeMap::new();
-            run_command(command_vec, &mut completions, &mut background_jobs);
+            run_command(command_vec, shellstate);
         } else {
             let mut command = Command::new(&subcommand.program);
             command.args(&subcommand.args);
