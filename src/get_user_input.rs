@@ -102,6 +102,7 @@ pub fn get_user_input(
     let mut input = String::new();
     let mut stdout = io::stdout();
     let mut has_pressed = false; // This checks if user pressed tab 
+    let mut history_index = history.len(); // Default at 0 since the history is empty 
 
     execute!(stdout, cursor::Show)?;
 
@@ -142,6 +143,36 @@ pub fn get_user_input(
                     }
                 }
 
+                KeyCode::Up => {
+                    if history_index != 0 {
+                        history_index = history_index.saturating_sub(1);
+                        if let Some(entry) = history.get(history_index) {
+                            input.clear();
+                            input.push_str(entry);
+                            redraw(&mut stdout, &input)?;
+                        }
+                    } else {
+                        write!(stdout, "\x07")?;
+                        stdout.flush()?;
+                    }
+                }
+
+                KeyCode::Down => {
+                    if history_index < history.len() {
+                        history_index = history_index.saturating_add(1);
+                        if let Some(entry) = history.get(history_index) {
+                            input.clear();
+                            input.push_str(entry);
+                            redraw(&mut stdout, &input)?;
+                        } else {
+                            input.clear();
+                            redraw(&mut stdout, &input)?;
+                        }
+                    } else {
+                        write!(stdout, "\x07")?;
+                        stdout.flush()?;
+                    }
+                }
                 KeyCode::Tab => {
                     if input.chars().all(char::is_whitespace) {
                         input.push('\t');

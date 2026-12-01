@@ -40,7 +40,7 @@ pub enum BuiltinCommand {
     Move(Box<PathBuf>),
     Complete(CompleteAction),
     Job(BackgroundAction),
-    History(usize)
+    History(usize),
 }
 #[derive(PartialEq)]
 pub enum SpecialCharacter {
@@ -193,8 +193,18 @@ pub fn parse_command(command: Vec<String>) -> UserCommand {
         }
         Some("jobs") => Builtin(Job(BackgroundAction::Access)),
         Some("history") => {
-            let number:usize = command[1..].join("").parse::<usize>().unwrap_or(0);
-            Builtin(History(number))},
+            let number = match command.get(1) {
+                Some(arg) => match arg.parse::<usize>() {
+                    Ok(num) => num,
+                    Err(_) => {
+                        eprintln!("history: numeric argument required");
+                        return Builtin(Exit);
+                    }
+                },
+                None => 0,
+            };
+            Builtin(History(number))
+        }
         _ => Unknown(command),
     }
 }
