@@ -225,3 +225,16 @@ pub fn pipeline_command(subcommands: &[Subcommand], shellstate: &mut ShellState)
         child.wait().expect("The child process failed to wait");
     }
 }
+
+pub fn history_command(shellstate: &mut ShellState, number:usize) {
+    let history_list = ShellState::get_history(shellstate);
+    let start = if number == 0 {
+        0
+    } else {
+        history_list.len().saturating_sub(number)
+    };
+
+    for (index, line) in history_list.iter().enumerate().skip(start) {
+        println!("{:>5}  {}", index + 1, line);
+    }
+}

@@ -75,12 +75,8 @@ fn run_command(command: Vec<String>, shellstate: &mut ShellState) -> bool {
             background_command(action, &mut shellstate.background_jobs);
         }
         Pipeline(subcommands) => pipeline_command(&subcommands, shellstate),
-        Builtin(History) => {
-            let history_list = ShellState::get_history(shellstate);
-            for (mut number, line) in history_list.iter().enumerate() {
-                number += 1;
-                println!("{number}  {line}")
-            }
+        Builtin(History(number)) => {
+            history_command(shellstate, number);
         }
     }
     true
