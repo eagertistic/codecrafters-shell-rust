@@ -1,9 +1,9 @@
-use crate::parser::{BackgroundAction, CompleteAction, Subcommand};
+use crate::parser::{BackgroundAction, CompleteAction, HistoryAction, Subcommand};
 use crate::{BackgroundJob, ShellState, helper::*, run_command};
 use std::collections::{BTreeMap, HashMap};
 use std::env;
 use std::fs::{File, OpenOptions};
-use std::io::{self, Write};
+use std::io::{self, BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdout, Command, Stdio};
 
@@ -116,7 +116,6 @@ pub fn complete_command(completer: CompleteAction, completions: &mut HashMap<Str
                 println!("complete: {target}: no completion specification")
             }
         }
-        CompleteAction::Error => {}
         CompleteAction::Remove { target } => {
             completions.remove(&target);
         }
@@ -226,15 +225,33 @@ pub fn pipeline_command(subcommands: &[Subcommand], shellstate: &mut ShellState)
     }
 }
 
-pub fn history_command(shellstate: &mut ShellState, number:usize) {
+pub fn history_command(
+    shellstate: &mut ShellState,
+    history_action: HistoryAction,
+) -> io::Result<()> {
     let history_list = ShellState::get_history(shellstate);
-    let start = if number == 0 {
-        0
-    } else {
-        history_list.len().saturating_sub(number)
-    };
+    match history_action {
+        HistoryAction::List { number } => {
+            let start = if number == 0 {
+                0
+            } else {
+                history_list.len().saturating_sub(number)
+            };
 
-    for (index, line) in history_list.iter().enumerate().skip(start) {
-        println!("{:>5}  {}", index + 1, line);
+            for (index, line) in history_list.iter().enumerate().skip(start) {
+                println!("{:>5}  {}", index + 1, line);
+            }
+            Ok(())
+        }
+        HistoryAction::Read { file } => {
+            let raw_file = File::open(file)?;
+            let reader = BufReader::new(raw_file);
+
+            for line_result in reader.lines() {
+                let line = line_result?;
+                history_list.push_back(line);
+            }
+            Ok(())
+        }
     }
 }

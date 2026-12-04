@@ -23,13 +23,17 @@ pub struct Subcommand {
 pub enum CompleteAction {
     Register { target: String, script: PathBuf },
     Remove { target: String },
-    Error,
     Access { target: String },
 }
 
 pub enum BackgroundAction {
     Register(Vec<String>),
     Access,
+}
+
+pub enum HistoryAction {
+    Read { file: PathBuf },
+    List { number: usize },
 }
 
 pub enum BuiltinCommand {
@@ -40,7 +44,7 @@ pub enum BuiltinCommand {
     Move(Box<PathBuf>),
     Complete(CompleteAction),
     Job(BackgroundAction),
-    History(usize),
+    History(HistoryAction),
 }
 #[derive(PartialEq)]
 pub enum SpecialCharacter {
@@ -51,6 +55,7 @@ pub enum SpecialCharacter {
 
 use BuiltinCommand::*;
 use UserCommand::*;
+use anyhow::{Result, bail};
 
 // Initial parsing of the user input
 pub fn parse_input(input: &str) -> Result<Vec<String>, &'static str> {
@@ -125,7 +130,7 @@ pub fn parse_input(input: &str) -> Result<Vec<String>, &'static str> {
 }
 
 // Parse the first keyword to check if it is a command
-pub fn parse_command(command: Vec<String>) -> UserCommand {
+pub fn parse_command(command: Vec<String>) -> Result<UserCommand> {
     let mut input = command.iter().map(String::as_str);
 
     // Because the any() consume the elements
@@ -141,29 +146,31 @@ pub fn parse_command(command: Vec<String>) -> UserCommand {
         && last_element == "&"
     {
         let background_jobs = command[..command.len() - 1].to_vec();
-        return Builtin(Job(BackgroundAction::Register(background_jobs)));
+        return Ok(Builtin(Job(BackgroundAction::Register(background_jobs))));
     } else if has_redirector {
-        return Redirection(parse_redirection(command).expect("Parse expect"));
+        return Ok(Redirection(
+            parse_redirection(command).expect("Parse expect"),
+        ));
     }
 
     if has_pipe {
-        return Pipeline(parse_pipe(command));
+        return Ok(Pipeline(parse_pipe(command)));
     }
 
     match input.next() {
-        Some("exit") => Builtin(Exit),
+        Some("exit") => Ok(Builtin(Exit)),
         Some("echo") => {
             let message = input.collect::<Vec<_>>().join(" ");
-            UserCommand::Builtin(Echo(message))
+            Ok(Builtin(Echo(message)))
         }
         Some("type") => {
             let argument = input.collect::<Vec<_>>().join(" ");
-            UserCommand::Builtin(Type(argument))
+            Ok(Builtin(Type(argument)))
         }
-        Some("pwd") => Builtin(Print),
+        Some("pwd") => Ok(Builtin(Print)),
         Some("cd") => {
             let path = PathBuf::from(input.next().unwrap());
-            Builtin(Move(Box::new(path)))
+            Ok(Builtin(Move(Box::new(path))))
         }
         Some("complete") => {
             let arguments: Vec<&str> = input.collect();
@@ -174,8 +181,7 @@ pub fn parse_command(command: Vec<String>) -> UserCommand {
                         .expect("String is not ill-formated and Input is handled in parser logic"),
                 },
                 ["-C"] => {
-                    println!("missing argument for option: C");
-                    CompleteAction::Error
+                    bail!("missing argument for option: C");
                 }
                 ["-p", target] => CompleteAction::Access {
                     target: target.to_string(),
@@ -186,26 +192,34 @@ pub fn parse_command(command: Vec<String>) -> UserCommand {
                 ["-r", target] => CompleteAction::Remove {
                     target: target.to_string(),
                 },
-                _ => CompleteAction::Error,
+                _ => bail!("Invalid complete arguments"),
             };
 
-            Builtin(Complete(completer))
+            Ok(Builtin(Complete(completer)))
         }
-        Some("jobs") => Builtin(Job(BackgroundAction::Access)),
+        Some("jobs") => Ok(Builtin(Job(BackgroundAction::Access))),
         Some("history") => {
-            let number = match command.get(1) {
-                Some(arg) => match arg.parse::<usize>() {
-                    Ok(num) => num,
-                    Err(_) => {
-                        eprintln!("history: numeric argument required");
-                        return Builtin(Exit);
-                    }
+            let arguments: Vec<&str> = input.collect();
+
+            let history_action = match arguments.as_slice() {
+                ["-r", file] => HistoryAction::Read {
+                    file: PathBuf::from(file),
                 },
-                None => 0,
+                [] => HistoryAction::List { number: 0 },
+                [num] => {
+                    let Ok(number) = num.parse::<usize>() else {
+                        eprintln!("history: numeric argument required");
+                        return Ok(Builtin(Exit));
+                    };
+
+                    HistoryAction::List { number }
+                }
+                _ => bail!("invalid history arguments"),
             };
-            Builtin(History(number))
+
+            Ok(Builtin(History(history_action)))
         }
-        _ => Unknown(command),
+        _ => Ok(Unknown(command)),
     }
 }
 

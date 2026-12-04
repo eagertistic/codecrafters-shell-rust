@@ -1,5 +1,5 @@
 use crate::command::BUILTINS;
-use crate::helper::{check_permission, completion, find_target_files};
+use crate::helper::{completion, find_target_files, has_execute_permission};
 use crossterm::cursor::{self, MoveToColumn};
 use crossterm::event::{Event, KeyCode, KeyEventKind, KeyModifiers, read};
 use crossterm::execute;
@@ -33,7 +33,7 @@ fn autocomplete(input: &str, completions: &HashMap<String, PathBuf>) -> Vec<Stri
         let (previous, current) = rest.split_once(" ").unwrap_or((program, rest));
         let args = [program, current, previous];
 
-        if check_permission(script) {
+        if has_execute_permission(script) {
             let result = completion(script, args, input, input.len()).unwrap();
             matches.extend(result);
         }
@@ -57,7 +57,7 @@ fn autocomplete(input: &str, completions: &HashMap<String, PathBuf>) -> Vec<Stri
                     for entry in entrys.flatten() {
                         if let Some(name) = entry.file_name().to_str()
                             && name.starts_with(input)
-                            && check_permission(&entry.path())
+                            && has_execute_permission(&entry.path())
                         {
                             let mut completion = name.to_string();
                             completion.push(' ');

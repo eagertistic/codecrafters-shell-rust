@@ -34,13 +34,15 @@ impl ShellState {
             history: VecDeque::new(),
         }
     }
-    fn get_history(&self) -> VecDeque<&String> {
-        self.history.iter().collect()
+    fn get_history(&mut self) -> &mut VecDeque<String> {
+        &mut self.history
     }
 }
 
 fn run_command(command: Vec<String>, shellstate: &mut ShellState) -> bool {
-    let user_command = parse_command(command);
+    let Ok(user_command) = parse_command(command) else {
+        return false;
+    };
     match user_command {
         Builtin(Exit) => return false,
         Builtin(Echo(command)) => {
@@ -75,8 +77,8 @@ fn run_command(command: Vec<String>, shellstate: &mut ShellState) -> bool {
             background_command(action, &mut shellstate.background_jobs);
         }
         Pipeline(subcommands) => pipeline_command(&subcommands, shellstate),
-        Builtin(History(number)) => {
-            history_command(shellstate, number);
+        Builtin(History(histroy_action)) => {
+            let _ = history_command(shellstate, histroy_action);
         }
     }
     true

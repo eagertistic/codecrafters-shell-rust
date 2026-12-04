@@ -8,7 +8,7 @@ use std::{env, io};
 use crate::BackgroundJob;
 
 // This function checks if the file has execute permissions.
-pub fn check_permission(path: &Path) -> bool {
+pub fn has_execute_permission(path: &Path) -> bool {
     let metadata = path.metadata().expect("metadata call failed");
     metadata.permissions().mode() & 0o111 != 0
 }
@@ -23,7 +23,7 @@ pub fn find_executable(executable: &str) -> Option<PathBuf> {
     for path in env::split_paths(&paths) {
         let directory = path.join(executable);
 
-        if directory.is_file() && check_permission(&directory) {
+        if directory.is_file() && has_execute_permission(&directory) {
             return Some(directory);
         }
     }
