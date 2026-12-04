@@ -8,11 +8,10 @@ mod get_user_input;
 mod helper;
 mod parser;
 
+use crate::helper::update_background_jobs;
 use command::*;
 use get_user_input::get_user_input;
-use parser::{BuiltinCommand::*, UserCommand::*, *};
-
-use crate::helper::update_background_jobs;
+use parser::*;
 
 pub struct BackgroundJob {
     command: String,

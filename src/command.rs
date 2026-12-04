@@ -1,9 +1,9 @@
-use crate::parser::{BackgroundAction, CompleteAction, HistoryAction, Subcommand};
+use crate::parser::command_parser::{BackgroundAction, CompleteAction, HistoryAction, Subcommand};
 use crate::{BackgroundJob, ShellState, helper::*, run_command};
 use std::collections::{BTreeMap, HashMap};
 use std::env;
 use std::fs::{File, OpenOptions};
-use std::io::{self, BufRead, BufReader, Write};
+use std::io::{self, BufRead, BufReader, BufWriter, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdout, Command, Stdio};
 
@@ -251,6 +251,18 @@ pub fn history_command(
                 let line = line_result?;
                 history_list.push_back(line);
             }
+            Ok(())
+        }
+        HistoryAction::Write { file } => {
+            let raw_file = File::create(file)?;
+            let mut writer = BufWriter::new(raw_file);
+
+            for line in history_list {
+                writeln!(writer, "{line}")?;
+            }
+
+            writer.flush()?;
+
             Ok(())
         }
     }
