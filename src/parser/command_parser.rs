@@ -38,6 +38,7 @@ pub enum BackgroundAction {
 pub enum HistoryAction {
     Read { file: PathBuf },
     Write { file: PathBuf },
+    Append { file: PathBuf },
     List { number: usize },
 }
 
@@ -132,6 +133,9 @@ pub fn parse_command(command: Vec<String>) -> Result<UserCommand> {
                     file: PathBuf::from(file),
                 },
                 ["-w", file] => HistoryAction::Write {
+                    file: PathBuf::from(file),
+                },
+                ["-a", file] => HistoryAction::Append {
                     file: PathBuf::from(file),
                 },
                 [] => HistoryAction::List { number: 0 },

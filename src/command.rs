@@ -229,7 +229,8 @@ pub fn history_command(
     shellstate: &mut ShellState,
     history_action: HistoryAction,
 ) -> io::Result<()> {
-    let history_list = ShellState::get_history(shellstate);
+    let history_list = &mut shellstate.history;
+    let start_index = &mut shellstate.append_index;
     match history_action {
         HistoryAction::List { number } => {
             let start = if number == 0 {
@@ -262,6 +263,21 @@ pub fn history_command(
             }
 
             writer.flush()?;
+
+            Ok(())
+        }
+        HistoryAction::Append { file } => {
+            let raw_file = OpenOptions::new().append(true).open(file)?;
+
+            let mut writer = BufWriter::new(raw_file);
+
+            for line in history_list.iter().skip(*start_index) {
+                writeln!(writer, "{line}")?;
+            }
+
+            writer.flush()?;
+
+            *start_index = history_list.len();
 
             Ok(())
         }

@@ -23,6 +23,7 @@ struct ShellState {
     completions: HashMap<String, PathBuf>,
     background_jobs: BTreeMap<u32, BackgroundJob>,
     history: VecDeque<String>,
+    append_index: usize,
 }
 
 impl ShellState {
@@ -31,10 +32,8 @@ impl ShellState {
             completions: HashMap::new(),
             background_jobs: BTreeMap::new(),
             history: VecDeque::new(),
+            append_index: 0,
         }
-    }
-    fn get_history(&mut self) -> &mut VecDeque<String> {
-        &mut self.history
     }
 }
 
