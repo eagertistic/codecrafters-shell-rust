@@ -7,8 +7,8 @@ use std::io::{self, BufRead, BufReader, BufWriter, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdout, Command, Stdio};
 
-pub const BUILTINS: [&str; 8] = [
-    "exit", "echo", "type", "pwd", "cd", "complete", "jobs", "history",
+pub const BUILTINS: [&str; 9] = [
+    "exit", "echo", "type", "pwd", "cd", "complete", "jobs", "history", "declare",
 ];
 
 // This function implement logic for type Direction
