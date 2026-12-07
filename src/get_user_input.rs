@@ -1,11 +1,13 @@
+use crate::ShellState;
 use crate::command::BUILTINS;
 use crate::helper::{completion, find_target_files, has_execute_permission};
 use crossterm::cursor::{self, MoveToColumn};
 use crossterm::event::{Event, KeyCode, KeyEventKind, KeyModifiers, read};
 use crossterm::execute;
 use crossterm::terminal::{Clear, ClearType, disable_raw_mode, enable_raw_mode};
-use std::collections::{HashMap, VecDeque};
-use std::io::{self, Write};
+use std::collections::HashMap;
+use std::fs::OpenOptions;
+use std::io::{self, BufWriter, Write};
 use std::path::PathBuf;
 use std::{char, env};
 struct RawModeGuard;
@@ -94,14 +96,14 @@ fn lcp(matches: &[String]) -> String {
     common_prefix
 }
 
-pub fn get_user_input(
-    completions: &HashMap<String, PathBuf>,
-    history: &mut VecDeque<String>,
-) -> io::Result<String> {
+pub fn get_user_input(shellstate: &mut ShellState) -> io::Result<String> {
     let _guard = RawModeGuard::new()?;
     let mut input = String::new();
     let mut stdout = io::stdout();
     let mut has_pressed = false; // This checks if user pressed tab 
+    let history = &mut shellstate.history;
+    let completions = &shellstate.completions;
+    let histfile = &shellstate.history_file;
     let mut history_index = history.len(); // Default at 0 since the history is empty 
 
     execute!(stdout, cursor::Show)?;
@@ -125,6 +127,17 @@ pub fn get_user_input(
                     let command = input.trim().to_string();
                     if !command.is_empty() {
                         history.push_back(input);
+
+                        if !histfile.as_os_str().is_empty() {
+                            let mut writer = BufWriter::new(
+                                OpenOptions::new()
+                                    .append(true)
+                                    .open(histfile)?,
+                            );
+
+                            writeln!(writer, "{command}")?;
+                            writer.flush()?;
+                        }
                     }
                     return Ok(command);
                 }

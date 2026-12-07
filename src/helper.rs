@@ -1,11 +1,13 @@
 use std::collections::BTreeMap;
 use std::ffi::OsString;
+use std::fs::OpenOptions;
+use std::io::{BufRead, BufReader};
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::{env, io};
 
-use crate::BackgroundJob;
+use crate::{BackgroundJob, ShellState};
 
 // This function checks if the file has execute permissions.
 pub fn has_execute_permission(path: &Path) -> bool {
@@ -92,4 +94,24 @@ pub fn update_background_jobs(background_jobs: &mut BTreeMap<u32, BackgroundJob>
         }
     }
     background_jobs.retain(|_job_id, job| job.status != "Done");
+}
+
+pub fn update_histfile(shellstate: &mut ShellState) -> io::Result<()> {
+    let history_list = &mut shellstate.history;
+    let history_file = &mut shellstate.history_file;
+
+    let raw_file = OpenOptions::new()
+        .read(true)
+        .append(true)
+        .create(true)
+        .open(history_file)?;
+
+    let reader = BufReader::new(raw_file);
+
+    for line_result in reader.lines() {
+        let line = line_result?;
+        history_list.push_back(line);
+    }
+    
+    Ok(())
 }

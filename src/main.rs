@@ -8,7 +8,7 @@ mod get_user_input;
 mod helper;
 mod parser;
 
-use crate::helper::update_background_jobs;
+use crate::helper::{update_background_jobs, update_histfile};
 use command::*;
 use get_user_input::get_user_input;
 use parser::*;
@@ -23,6 +23,7 @@ struct ShellState {
     completions: HashMap<String, PathBuf>,
     background_jobs: BTreeMap<u32, BackgroundJob>,
     history: VecDeque<String>,
+    history_file: PathBuf,
     append_index: usize,
 }
 
@@ -32,6 +33,7 @@ impl ShellState {
             completions: HashMap::new(),
             background_jobs: BTreeMap::new(),
             history: VecDeque::new(),
+            history_file: PathBuf::new(),
             append_index: 0,
         }
     }
@@ -87,19 +89,15 @@ fn main() -> ExitCode {
     let histfile = env::var("HISTFILE").ok();
 
     if let Some(path) = histfile {
-        let _ = history_command(
-            &mut shellstate,
-            command_parser::HistoryAction::Read {
-                file: PathBuf::from(path),
-            },
-        );
+        shellstate.history_file = PathBuf::from(path);
+        let _ = update_histfile(&mut shellstate);
     }
     loop {
         update_background_jobs(&mut shellstate.background_jobs);
         shellstate
             .background_jobs
             .retain(|_job_id, job| job.status != "Done");
-        let user_input = get_user_input(&shellstate.completions, &mut shellstate.history);
+        let user_input = get_user_input(&mut shellstate);
         let command = parse_input(&user_input.unwrap()).expect("Parsing expect:");
         if !run_command(command, &mut shellstate) {
             return ExitCode::from(0);
