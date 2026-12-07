@@ -57,7 +57,6 @@ fn run_command(command: Vec<String>, shellstate: &mut ShellState) -> bool {
             }
         }
         Builtin(Move(dir)) => move_command(*dir),
-
         Unknown(command) => {
             execute(command);
         }
@@ -84,6 +83,17 @@ fn run_command(command: Vec<String>, shellstate: &mut ShellState) -> bool {
 
 fn main() -> ExitCode {
     let mut shellstate = ShellState::new();
+
+    let histfile = env::var("HISTFILE").ok();
+
+    if let Some(path) = histfile {
+        let _ = history_command(
+            &mut shellstate,
+            command_parser::HistoryAction::Read {
+                file: PathBuf::from(path),
+            },
+        );
+    }
     loop {
         update_background_jobs(&mut shellstate.background_jobs);
         shellstate

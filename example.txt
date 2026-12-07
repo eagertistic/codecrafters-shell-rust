@@ -1,7 +1,0 @@
-echo initial_command_1
-echo initial_command_2
-echo new_command
-history -a example.txt
-echo blueberry grape 
-history
-history -a example.txt

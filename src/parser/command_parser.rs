@@ -189,7 +189,6 @@ fn parse_redirection(argument: Vec<String>) -> Result<Redirect, &'static str> {
 // This parse command that has pipe symbol |
 pub fn parse_pipe(argument: Vec<String>) -> Vec<Subcommand> {
     let mut subcommands: Vec<Subcommand> = Vec::new();
-    // TODO go check if there anyway to make it concise
     let argument_iter = argument.split(|c| c == "|");
     for slice in argument_iter {
         let program = slice[0].to_string();
