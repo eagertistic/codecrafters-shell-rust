@@ -22,6 +22,7 @@ pub enum BuiltinCommand {
     Complete(CompleteAction),
     Job(BackgroundAction),
     History(HistoryAction),
+    Declare(DeclareAction),
 }
 
 pub enum CompleteAction {
@@ -40,6 +41,10 @@ pub enum HistoryAction {
     Write { file: PathBuf },
     Append { file: PathBuf },
     List { number: usize },
+}
+
+pub enum DeclareAction {
+    Print { variable: String },
 }
 
 // Redirection
@@ -151,6 +156,18 @@ pub fn parse_command(command: Vec<String>) -> Result<UserCommand> {
             };
 
             Ok(Builtin(History(history_action)))
+        }
+        Some("declare") => {
+            let arguments: Vec<&str> = input.collect();
+
+            let declare_action = match arguments.as_slice() {
+                ["-p", variable] => DeclareAction::Print {
+                    variable: variable.to_string(),
+                },
+                _ => bail!("invalid declare arguments"),
+            };
+
+            Ok(Builtin(Declare(declare_action)))
         }
         _ => Ok(Unknown(command)),
     }

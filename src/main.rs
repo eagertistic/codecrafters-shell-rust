@@ -79,6 +79,9 @@ fn run_command(command: Vec<String>, shellstate: &mut ShellState) -> bool {
         Builtin(History(histroy_action)) => {
             let _ = history_command(shellstate, histroy_action);
         }
+        Builtin(Declare(declare_action)) => {
+            let _ = declare_command(shellstate, declare_action);
+        }
     }
     true
 }

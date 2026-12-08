@@ -1,4 +1,6 @@
-use crate::parser::command_parser::{BackgroundAction, CompleteAction, HistoryAction, Subcommand};
+use crate::parser::command_parser::{
+    BackgroundAction, CompleteAction, DeclareAction, HistoryAction, Subcommand,
+};
 use crate::{BackgroundJob, ShellState, helper::*, run_command};
 use std::collections::{BTreeMap, HashMap};
 use std::env;
@@ -282,4 +284,21 @@ pub fn history_command(
             Ok(())
         }
     }
+}
+
+pub fn declare_command(
+    _shellstate: &mut ShellState,
+    declare_action: DeclareAction,
+) -> io::Result<()> {
+    match declare_action {
+        DeclareAction::Print { variable } => {
+            let is_present = false;
+
+            if !is_present {
+                println!("declare: {variable}: not found")
+            }
+        }
+    }
+
+    Ok(())
 }
