@@ -1,3 +1,4 @@
+use regex::regex;
 use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::fs::OpenOptions;
@@ -114,4 +115,8 @@ pub fn update_histfile(shellstate: &mut ShellState) -> io::Result<()> {
     }
 
     Ok(())
+}
+
+pub fn valid_identifier(haystack: &str) -> bool {
+    regex!(r"^[a-zA-Z_][a-zA-Z0-9_]*$").is_match(haystack)
 }

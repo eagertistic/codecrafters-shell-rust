@@ -4,6 +4,8 @@ use std::{path::PathBuf, str::FromStr};
 use BuiltinCommand::*;
 use UserCommand::*;
 
+use crate::helper::valid_identifier;
+
 // Top-level command
 pub enum UserCommand {
     Builtin(BuiltinCommand),
@@ -168,9 +170,14 @@ pub fn parse_command(command: Vec<String>) -> Result<UserCommand> {
                 [command] => {
                     let (key, value) = command.split_once('=').unwrap_or((command, ""));
 
-                    DeclareAction::Register {
-                        key: key.to_string(),
-                        value: value.to_string(),
+                    if valid_identifier(key) {
+                        DeclareAction::Register {
+                            key: key.to_string(),
+                            value: value.to_string(),
+                        }
+                    } else {
+                        let message = format!("declare: `{command}': not a valid identifier");
+                        return Ok(Builtin(Echo(message)));
                     }
                 }
                 _ => bail!("invalid declare arguments"),
