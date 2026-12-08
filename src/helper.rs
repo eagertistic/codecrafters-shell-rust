@@ -112,6 +112,6 @@ pub fn update_histfile(shellstate: &mut ShellState) -> io::Result<()> {
         let line = line_result?;
         history_list.push_back(line);
     }
-    
+
     Ok(())
 }

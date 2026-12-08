@@ -44,6 +44,7 @@ pub enum HistoryAction {
 }
 
 pub enum DeclareAction {
+    Register { key: String, value: String },
     Print { variable: String },
 }
 
@@ -164,6 +165,14 @@ pub fn parse_command(command: Vec<String>) -> Result<UserCommand> {
                 ["-p", variable] => DeclareAction::Print {
                     variable: variable.to_string(),
                 },
+                [command] => {
+                    let (key, value) = command.split_once('=').unwrap_or((command, ""));
+
+                    DeclareAction::Register {
+                        key: key.to_string(),
+                        value: value.to_string(),
+                    }
+                }
                 _ => bail!("invalid declare arguments"),
             };
 

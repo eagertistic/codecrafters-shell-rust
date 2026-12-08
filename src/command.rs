@@ -287,15 +287,23 @@ pub fn history_command(
 }
 
 pub fn declare_command(
-    _shellstate: &mut ShellState,
     declare_action: DeclareAction,
+    variables: &mut HashMap<String, String>,
 ) -> io::Result<()> {
     match declare_action {
+        DeclareAction::Register { key, value } => {
+            variables.insert(key, value);
+        }
         DeclareAction::Print { variable } => {
-            let is_present = false;
+            let is_present = variables.contains_key(&variable);
 
             if !is_present {
                 println!("declare: {variable}: not found")
+            } else {
+                let value = variables
+                    .get(&variable)
+                    .expect("It should contain the value");
+                println!(r#"declare -- {variable}="{}""#, value);
             }
         }
     }

@@ -129,11 +129,8 @@ pub fn get_user_input(shellstate: &mut ShellState) -> io::Result<String> {
                         history.push_back(input);
 
                         if !histfile.as_os_str().is_empty() {
-                            let mut writer = BufWriter::new(
-                                OpenOptions::new()
-                                    .append(true)
-                                    .open(histfile)?,
-                            );
+                            let mut writer =
+                                BufWriter::new(OpenOptions::new().append(true).open(histfile)?);
 
                             writeln!(writer, "{command}")?;
                             writer.flush()?;

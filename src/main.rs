@@ -21,6 +21,7 @@ pub struct BackgroundJob {
 
 struct ShellState {
     completions: HashMap<String, PathBuf>,
+    variables: HashMap<String, String>,
     background_jobs: BTreeMap<u32, BackgroundJob>,
     history: VecDeque<String>,
     history_file: PathBuf,
@@ -31,6 +32,7 @@ impl ShellState {
     fn new() -> Self {
         Self {
             completions: HashMap::new(),
+            variables: HashMap::new(),
             background_jobs: BTreeMap::new(),
             history: VecDeque::new(),
             history_file: PathBuf::new(),
@@ -80,7 +82,7 @@ fn run_command(command: Vec<String>, shellstate: &mut ShellState) -> bool {
             let _ = history_command(shellstate, histroy_action);
         }
         Builtin(Declare(declare_action)) => {
-            let _ = declare_command(shellstate, declare_action);
+            let _ = declare_command(declare_action, &mut shellstate.variables);
         }
     }
     true
