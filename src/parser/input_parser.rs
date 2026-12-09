@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 // Input parsing
 #[derive(PartialEq)]
 pub enum SpecialCharacter {
@@ -7,7 +9,10 @@ pub enum SpecialCharacter {
 }
 
 // Initial parsing of the user input
-pub fn parse_input(input: &str) -> Result<Vec<String>, &'static str> {
+pub fn parse_input(
+    input: &str,
+    variables: &HashMap<String, String>,
+) -> Result<Vec<String>, &'static str> {
     let mut input_iter = input.chars().peekable();
     let mut tokens = Vec::new();
     let mut chunk = String::new();
@@ -30,6 +35,30 @@ pub fn parse_input(input: &str) -> Result<Vec<String>, &'static str> {
                 current_state = SpecialCharacter::DoubleQuote;
                 started = true;
             }
+            // This swaps the variable inside the double quote
+            (SpecialCharacter::DoubleQuote | SpecialCharacter::Normal, '$') => {
+                let mut variable = String::new();
+
+                while let Some(&next_ch) = input_iter.peek() {
+                    if next_ch.is_ascii_alphanumeric() || next_ch == '_' {
+                        variable.push(next_ch);
+                        input_iter.next();
+                    } else {
+                        break;
+                    }
+                }
+
+                // After the loop if the variable is still empty means only there's only $
+                if variable.is_empty() {
+                    chunk.push('$');
+                }
+
+                if let Some(value) = variables.get(&variable) {
+                    chunk.push_str(value);
+                }
+
+                started = true;
+            }
             // This handles the closing double quote
             (SpecialCharacter::DoubleQuote, '"') => {
                 current_state = SpecialCharacter::Normal;
@@ -43,7 +72,7 @@ pub fn parse_input(input: &str) -> Result<Vec<String>, &'static str> {
             // Backslash gets collapsed inside double quotes
             (SpecialCharacter::DoubleQuote, '\\') => match input_iter.peek().copied() {
                 // This checks the next element
-                Some(char @ ('\\' | '"')) => {
+                Some(char @ ('\\' | '"' | '$')) => {
                     input_iter.next();
                     chunk.push(char);
                 }
@@ -52,7 +81,6 @@ pub fn parse_input(input: &str) -> Result<Vec<String>, &'static str> {
                     chunk.push('\\');
                 }
             },
-            // This handles whitespace as delimiter
             (SpecialCharacter::Normal, ' ') => {
                 if started {
                     tokens.push(std::mem::take(&mut chunk));

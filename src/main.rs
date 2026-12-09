@@ -103,7 +103,8 @@ fn main() -> ExitCode {
             .background_jobs
             .retain(|_job_id, job| job.status != "Done");
         let user_input = get_user_input(&mut shellstate);
-        let command = parse_input(&user_input.unwrap()).expect("Parsing expect:");
+        let command =
+            parse_input(&user_input.unwrap(), &shellstate.variables).expect("Parsing expect:");
         if !run_command(command, &mut shellstate) {
             return ExitCode::from(0);
         };
