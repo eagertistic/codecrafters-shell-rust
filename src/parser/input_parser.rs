@@ -43,12 +43,17 @@ pub fn parse_input(
                     if next_ch.is_ascii_alphanumeric() || next_ch == '_' {
                         variable.push(next_ch);
                         input_iter.next();
+                    } else if next_ch == '{' {
+                        input_iter.next();
+                    } else if next_ch == '}' {
+                        input_iter.next();
+                        break;
                     } else {
                         break;
                     }
                 }
 
-                // After the loop if the variable is still empty means only there's only $
+                // If the variable is still empty after the loop above, it means there is only a '$'.
                 if variable.is_empty() {
                     chunk.push('$');
                 }
