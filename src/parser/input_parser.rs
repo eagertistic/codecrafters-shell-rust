@@ -87,7 +87,7 @@ pub fn parse_input(
                 }
             },
             (SpecialCharacter::Normal, ' ') => {
-                if started {
+                if started && !chunk.is_empty() {
                     tokens.push(std::mem::take(&mut chunk));
                     started = false;
                 }
@@ -105,7 +105,7 @@ pub fn parse_input(
         return Err("Unclosed quote mark");
     }
     // Final push at the end of the Iterator
-    if started {
+    if started && !chunk.is_empty() {
         tokens.push(chunk);
     }
     Ok(tokens)
